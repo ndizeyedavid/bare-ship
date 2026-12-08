@@ -1,0 +1,9 @@
+{
+  "name": "fixture-hello-node",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node --check server.js",
+    "start": "node server.js"
+  }
+}
