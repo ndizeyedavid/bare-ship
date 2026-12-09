@@ -1,0 +1,11 @@
+{
+  "name": "fixture-fastify-app",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8"
+  }
+}
