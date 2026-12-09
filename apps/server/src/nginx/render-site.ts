@@ -1,6 +1,7 @@
 export interface PathApp {
   slug: string;
   port: number;
+  keepPrefix?: boolean;
 }
 
 export interface Site {
@@ -26,14 +27,18 @@ function proxy(port: number, extra: string[] = []): string[] {
   return [`proxy_pass http://127.0.0.1:${port};`, ...PROXY_HEADERS, ...extra];
 }
 
+// keeps an app's redirects and cookies inside its own path, without doubling a prefix it already added
 function pathLocations(app: PathApp): string[] {
+  const outside = `~^/(?!${app.slug}(?![a-z0-9-]))`;
   return [
     location(`= /${app.slug}`, [`return 301 /${app.slug}/;`]),
     "",
     location(`/${app.slug}/`, [
-      `proxy_pass http://127.0.0.1:${app.port}/;`,
+      `proxy_pass http://127.0.0.1:${app.port}${app.keepPrefix ? "" : "/"};`,
       ...PROXY_HEADERS,
       `proxy_set_header X-Forwarded-Prefix /${app.slug};`,
+      `proxy_redirect ${outside}(.*) /${app.slug}/$1;`,
+      `proxy_cookie_path ${outside} /${app.slug}/;`,
     ]),
     "",
   ];

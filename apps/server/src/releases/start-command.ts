@@ -13,7 +13,7 @@ function isInsideRelease(file: string): boolean {
 }
 
 // skipping the npm middleman (and any nodemon chaperone) saves whole idle processes, each a fifth of the box
-export function startCommand(manifest: Manifest): StartCommand {
+export function startCommand(manifest: Pick<Manifest, "scripts" | "main">): StartCommand {
   const start = manifest.scripts.start?.trim();
   const file = start ? NODE_SCRIPT.exec(start)?.[1] : undefined;
   if (file && isInsideRelease(file)) return { command: process.execPath, args: [file] };

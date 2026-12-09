@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AppConfig } from "../apps/app-store.ts";
+import { basePathEnv, basePathFor } from "../frameworks/base-path.ts";
 import { currentLink } from "../paths.ts";
 import { readManifest } from "../releases/package-manifest.ts";
 import { startCommand } from "../releases/start-command.ts";
@@ -20,7 +21,7 @@ export async function startApp(supervisor: Supervisor, app: AppConfig, timeoutMs
     cwd: currentLink(app.slug),
     command: start.command,
     args: start.args,
-    env: { PORT: String(app.port), HOST: "127.0.0.1" },
+    env: { ...basePathEnv(basePathFor(app)), PORT: String(app.port), HOST: "127.0.0.1" },
   });
   if (!(await waitForPort(app.port, timeoutMs))) throw portError(app.port);
 

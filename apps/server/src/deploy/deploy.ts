@@ -4,6 +4,7 @@ import { buildRelease } from "../builds/build-release.ts";
 import { fetchSource } from "../builds/fetch-source.ts";
 import type { Config } from "../config.ts";
 import type { EnvStore } from "../env/env-store.ts";
+import { basePathFor } from "../frameworks/base-path.ts";
 import { buildLogPath, releaseDir } from "../paths.ts";
 import { activateRelease, activeRelease, deactivateRelease, pruneReleases } from "../releases/activate.ts";
 import { note } from "../supervisor/log-file.ts";
@@ -75,7 +76,7 @@ export async function deploy(deps: DeployDeps, requested: AppConfig, sha: string
       return null;
     });
     await fetchSource({ repoUrl: `${deps.config.gitBase}${app.repo}.git`, token, sha, dir, logPath }, limits);
-    await buildRelease(dir, logPath, limits, deps.env.resolve(app.slug));
+    await buildRelease(dir, logPath, limits, deps.env.resolve(app.slug), basePathFor(app));
     await switchTo(deps, app, sha, logPath);
     pruneReleases(app.slug, KEPT_RELEASES);
     note(logPath, "deploy: live");

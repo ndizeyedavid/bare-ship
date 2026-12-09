@@ -43,7 +43,7 @@ export function NewAppForm({ repos, serverDomain }: { repos: Repo[]; serverDomai
       <Field label="Name" hint="Lowercase letters, digits and dashes.">
         <input {...text("slug")} />
       </Field>
-      <Field label="Domain (optional)" hint={`Leave empty to serve the app at ${address}. The app then sees requests without the /name prefix.`}>
+      <Field label="Domain (optional)" hint={`Leave empty to serve the app at ${address}. Vite and Next apps are configured for that path automatically.`}>
         <input {...text("domain")} placeholder="app.example.com" />
       </Field>
       <Field label="Port (optional)" hint="Leave empty and a free one is picked. The app must listen on the PORT environment variable.">
