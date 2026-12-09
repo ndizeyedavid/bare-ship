@@ -88,7 +88,7 @@ scripts/control-plane.sh start            # settings come from ~/.bare_ship/cont
 node apps/server/dist/cli/bare-ship.js apps
 ```
 
-`control-plane.sh` keeps the control plane alive and restarts it if it dies. The `bare-ship.js` command talks to it over a private unix socket: `add`, `deploys`, `restart`, `rollback`, `env`, `env-set`, `env-unset`.
+`control-plane.sh` keeps the control plane alive and restarts it if it dies. To connect GitHub, run `bare-ship.js github-setup` and open the link it prints; after that, pushes to the repositories you select deploy on their own. The `bare-ship.js` command talks to it over a private unix socket: `add`, `deploy`, `deploys`, `restart`, `rollback`, `repos`, `env`, `env-set`, `env-unset`.
 
 ## Measuring a target box
 
