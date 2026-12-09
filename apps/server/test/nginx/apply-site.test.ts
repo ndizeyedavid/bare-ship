@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { NginxConfigError, applySite } from "../../src/nginx/apply-site.ts";
+import { applySite } from "../../src/nginx/apply-site.ts";
+import { NginxConfigError } from "../../src/nginx/checked-write.ts";
 import { nginxDir } from "../../src/paths.ts";
 
 const ACCEPTS = "/bin/true";
