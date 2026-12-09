@@ -1,4 +1,4 @@
-export type AppState = "running" | "stopped" | "backoff" | "errored" | "never started";
+export type AppState = "running" | "static" | "stopped" | "backoff" | "errored" | "never started";
 
 export type BuildTarget = "server" | "github";
 

@@ -4,6 +4,7 @@ import { appUrl } from "../apps/app-url.ts";
 import { rollback } from "../deploy/rollback.ts";
 import { startApp } from "../deploy/start-app.ts";
 import { activeRelease } from "../releases/activate.ts";
+import { activeSiteRoot } from "../releases/static-site.ts";
 import { type AdminDeps, type SlugParams, requireApp } from "./admin-deps.ts";
 import { registerApp } from "./app-registration.ts";
 import { HttpError } from "./http-error.ts";
@@ -12,12 +13,13 @@ const DEPLOY_HISTORY = 20;
 
 async function describeApp(deps: AdminDeps, app: AppConfig) {
   const status = await deps.supervisor.status(app.slug).catch(() => null);
+  const release = activeRelease(app.slug);
   return {
     ...app,
     url: appUrl(deps.config, app),
     buildOn: deps.apps.buildTarget(app.slug),
-    release: activeRelease(app.slug),
-    state: status?.state ?? "never started",
+    release,
+    state: release !== null && activeSiteRoot(app.slug) !== null ? "static" : (status?.state ?? "never started"),
     pid: status?.pid ?? null,
     rssMb: status?.rssMb ?? null,
     restarts: status?.restarts ?? 0,

@@ -2,12 +2,14 @@ export interface PathApp {
   slug: string;
   port: number;
   keepPrefix?: boolean;
+  staticSite?: boolean;
 }
 
 export interface Site {
   domain: string;
   controlPort: number;
   appPort: number | null;
+  staticSlug?: string | null;
   pathApps?: PathApp[];
 }
 
@@ -28,8 +30,14 @@ function proxy(port: number, extra: string[] = []): string[] {
 }
 
 // keeps an app's redirects and cookies inside its own path, without doubling a prefix it already added
-function pathLocations(app: PathApp): string[] {
+function siteFiles(controlPort: number, slug: string): string[] {
+  return [`proxy_pass http://127.0.0.1:${controlPort}/_bare_ship/sites/${slug}/;`, ...PROXY_HEADERS];
+}
+
+function pathLocations(app: PathApp, controlPort: number): string[] {
   const outside = `~^/(?!${app.slug}(?![a-z0-9-]))`;
+  const redirect = location(`= /${app.slug}`, [`return 301 /${app.slug}/;`]);
+  if (app.staticSite) return [redirect, "", location(`/${app.slug}/`, siteFiles(controlPort, app.slug)), ""];
   return [
     location(`= /${app.slug}`, [`return 301 /${app.slug}/;`]),
     "",
@@ -44,7 +52,9 @@ function pathLocations(app: PathApp): string[] {
   ];
 }
 
-function rootLocations(appPort: number | null): string[] {
+function rootLocations(site: Site): string[] {
+  const { appPort } = site;
+  if (site.staticSlug) return [location("/", siteFiles(site.controlPort, site.staticSlug))];
   if (appPort !== null) return [location("/", proxy(appPort))];
   return [location("= /", ["return 302 /_bare_ship/;"]), "", location("/", ["return 404;"])];
 }
@@ -57,8 +67,8 @@ export function renderSite(site: Site): string {
     "",
     location("/_bare_ship/", proxy(site.controlPort, ["proxy_buffering off;"])),
     "",
-    ...(site.pathApps ?? []).flatMap(pathLocations),
-    ...rootLocations(site.appPort),
+    ...(site.pathApps ?? []).flatMap((app) => pathLocations(app, site.controlPort)),
+    ...rootLocations(site),
     "}",
     "",
   ].join("\n");

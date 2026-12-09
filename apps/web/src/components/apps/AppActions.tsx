@@ -25,7 +25,7 @@ export function AppActions({ app, onChange }: { app: AppSummary; onChange: () =>
         <Button disabled={action.busy || !hasRelease} onClick={() => action.run(() => rollbackApp(app.slug))}>
           Roll back
         </Button>
-        <Button disabled={action.busy || app.state === "stopped" || !hasRelease} onClick={() => action.run(() => stopApp(app.slug))}>
+        <Button disabled={action.busy || app.state === "stopped" || app.state === "static" || !hasRelease} onClick={() => action.run(() => stopApp(app.slug))}>
           Stop
         </Button>
         <ConfirmButton label="Remove" confirmLabel="Really remove?" disabled={action.busy} onConfirm={() => void remove()} />

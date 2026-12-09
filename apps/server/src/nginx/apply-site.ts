@@ -11,6 +11,7 @@ export function applySite(site: Site, nginxBin: string): Promise<"unchanged" | "
   if (site.appPort !== null && !isPort(site.appPort)) return Promise.reject(new Error("invalid site"));
   const badPathApp = (site.pathApps ?? []).some((app) => !SLUG_PATTERN.test(app.slug) || !isPort(app.port));
   if (badPathApp) return Promise.reject(new Error("invalid site"));
+  if (site.staticSlug && !SLUG_PATTERN.test(site.staticSlug)) return Promise.reject(new Error("invalid site"));
 
   mkdirSync(nginxDir(), { recursive: true, mode: 0o755 });
   return writeChecked(join(nginxDir(), `${site.domain}.conf`), renderSite(site), nginxBin);

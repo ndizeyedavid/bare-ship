@@ -24,7 +24,7 @@ export function AppFacts({ app }: { app: AppSummary }) {
       </div>
       <div>
         <dt>Memory</dt>
-        <dd>{app.rssMb === null ? "not running" : `${app.rssMb} MiB`}</dd>
+        <dd>{app.state === "static" ? "none, static files" : app.rssMb === null ? "not running" : `${app.rssMb} MiB`}</dd>
       </div>
       <div>
         <dt>Builds on</dt>

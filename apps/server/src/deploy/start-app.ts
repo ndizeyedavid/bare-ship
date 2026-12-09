@@ -4,6 +4,7 @@ import { basePathEnv, basePathFor } from "../frameworks/base-path.ts";
 import { currentLink } from "../paths.ts";
 import { readManifest } from "../releases/package-manifest.ts";
 import { startCommand } from "../releases/start-command.ts";
+import { staticFolder } from "../releases/static-site.ts";
 import { waitForPort } from "../releases/wait-for-port.ts";
 import type { Supervisor } from "../supervisor/supervisor.ts";
 
@@ -15,6 +16,10 @@ function portError(port: number, detail = ""): Error {
 }
 
 export async function startApp(supervisor: Supervisor, app: AppConfig, timeoutMs = PORT_WAIT_MS): Promise<void> {
+  if (staticFolder(currentLink(app.slug)) !== null) {
+    await supervisor.stop(app.slug).catch(() => undefined);
+    return;
+  }
   const start = startCommand(readManifest(currentLink(app.slug)));
   const started = await supervisor.start({
     slug: app.slug,
