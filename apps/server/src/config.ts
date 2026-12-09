@@ -1,0 +1,46 @@
+import { isDomain, isPort } from "./validation.ts";
+
+export interface Config {
+  port: number;
+  domain: string;
+  webhookSecret: string;
+  gitBase: string;
+  nginxBin: string;
+  buildMaxRssMb: number;
+  buildTimeoutMs: number;
+}
+
+const MIN_SECRET_LENGTH = 20;
+
+export class ConfigError extends Error {
+  constructor(reason: string) {
+    super(`bad configuration: ${reason}`);
+    this.name = "ConfigError";
+  }
+}
+
+function integer(raw: string | undefined, fallback: number): number {
+  return raw === undefined ? fallback : Number(raw);
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const port = integer(env.BARE_SHIP_PORT, 4600);
+  const domain = env.BARE_SHIP_DOMAIN;
+  const webhookSecret = env.BARE_SHIP_WEBHOOK_SECRET ?? "";
+  const buildMaxRssMb = integer(env.BARE_SHIP_BUILD_MAX_RSS_MB, 160);
+
+  if (!isPort(port)) throw new ConfigError("BARE_SHIP_PORT");
+  if (!isDomain(domain)) throw new ConfigError("BARE_SHIP_DOMAIN");
+  if (webhookSecret.length < MIN_SECRET_LENGTH) throw new ConfigError("BARE_SHIP_WEBHOOK_SECRET is too short");
+  if (!Number.isInteger(buildMaxRssMb) || buildMaxRssMb < 32) throw new ConfigError("BARE_SHIP_BUILD_MAX_RSS_MB");
+
+  return {
+    port,
+    domain,
+    webhookSecret,
+    gitBase: env.BARE_SHIP_GIT_BASE ?? "https://github.com/",
+    nginxBin: env.BARE_SHIP_NGINX_BIN ?? "nginx",
+    buildMaxRssMb,
+    buildTimeoutMs: 20 * 60 * 1000,
+  };
+}

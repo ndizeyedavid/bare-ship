@@ -20,3 +20,27 @@ export function runtimeLogPath(slug: string): string {
 export function runRecordPath(slug: string): string {
   return join(appDir(slug), "run.json");
 }
+
+export function nginxDir(): string {
+  return join(bareShipHome(), "nginx");
+}
+
+export function appRegistryPath(): string {
+  return join(bareShipHome(), "apps.json");
+}
+
+export function releasesDir(slug: string): string {
+  return join(appDir(slug), "releases");
+}
+
+export function releaseDir(slug: string, sha: string): string {
+  return join(releasesDir(slug), sha);
+}
+
+export function currentLink(slug: string): string {
+  return join(appDir(slug), "current");
+}
+
+export function buildLogPath(slug: string, sha: string): string {
+  return join(appDir(slug), "logs", `build-${sha}.log`);
+}
