@@ -33,6 +33,13 @@ const MIGRATIONS: readonly string[] = [
     primary key (app_slug, key)
   ) strict;
   `,
+  `
+  create table settings (
+    key text primary key,
+    sealed text not null,
+    updated_at integer not null
+  ) strict;
+  `,
 ];
 
 function currentVersion(db: DatabaseSync): number {
