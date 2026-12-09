@@ -6,6 +6,7 @@ export interface SupervisorOptions {
   backoffBaseMs: number;
   backoffMaxMs: number;
   maxLogBytes: number;
+  resolveEnv: (slug: string) => Record<string, string>;
 }
 
 export const DEFAULT_OPTIONS: SupervisorOptions = {
@@ -16,4 +17,5 @@ export const DEFAULT_OPTIONS: SupervisorOptions = {
   backoffBaseMs: 1_000,
   backoffMaxMs: 60_000,
   maxLogBytes: 5 * 1024 * 1024,
+  resolveEnv: () => ({}),
 };

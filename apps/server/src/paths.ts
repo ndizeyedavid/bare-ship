@@ -25,6 +25,14 @@ export function nginxDir(): string {
   return join(bareShipHome(), "nginx");
 }
 
+export function masterKeyPath(): string {
+  return join(bareShipHome(), "master.key");
+}
+
+export function controlSocketPath(): string {
+  return join(bareShipHome(), "control.sock");
+}
+
 export function dbPath(): string {
   return join(bareShipHome(), "db.sqlite");
 }

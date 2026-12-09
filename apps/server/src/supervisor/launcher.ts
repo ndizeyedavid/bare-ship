@@ -6,22 +6,23 @@ import type { AppSpec } from "./supervisor.ts";
 
 const FALLBACK_PATH = "/usr/local/bin:/usr/bin:/bin";
 
-function childEnv(spec: AppSpec): Record<string, string> {
+function childEnv(spec: AppSpec, secrets: Record<string, string>): Record<string, string> {
   return {
+    NODE_ENV: "production",
+    ...secrets,
     PATH: process.env.PATH ?? FALLBACK_PATH,
     HOME: homedir(),
-    NODE_ENV: "production",
     ...spec.env,
   };
 }
 
-export function launch(spec: AppSpec, logPath: string): ChildProcess {
+export function launch(spec: AppSpec, logPath: string, secrets: Record<string, string> = {}): ChildProcess {
   mkdirSync(dirname(logPath), { recursive: true });
   const log = openSync(logPath, "a");
   try {
     const child = spawn(spec.command, [...spec.args], {
       cwd: spec.cwd,
-      env: childEnv(spec),
+      env: childEnv(spec, secrets),
       detached: true,
       stdio: ["ignore", log, log],
     });

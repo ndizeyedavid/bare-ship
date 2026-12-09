@@ -80,6 +80,7 @@ export class AppRunner {
     if (state !== "running" || pid === null) return;
     if (!isSameProcess(pid, startTicks)) {
       if (this.child === null) this.onExit(pid, null, null);
+      else if (startTicks === null) this.record.startTicks = readStartTicks(pid);
       return;
     }
     rotateIfLarge(this.logPath, this.options.maxLogBytes);
@@ -109,9 +110,10 @@ export class AppRunner {
     this.cancelRestart();
     const { pid, startTicks } = this.record;
     if (pid === null) return;
+    const ownsLiveChild = this.child !== null && this.child.exitCode === null && this.child.signalCode === null;
     this.record.pid = null;
     this.child = null;
-    if (isSameProcess(pid, startTicks)) await terminateGroup(pid, this.options.stopGraceMs);
+    if (ownsLiveChild || isSameProcess(pid, startTicks)) await terminateGroup(pid, this.options.stopGraceMs);
     else killLeftovers(pid);
     this.record.lastExit = { code: null, signal: "SIGTERM", at: Date.now() };
     this.record.startedAt = null;
@@ -121,7 +123,8 @@ export class AppRunner {
     this.restartTimer = null;
     let child: ChildProcess;
     try {
-      child = launch(this.record.spec, this.logPath);
+      const { spec } = this.record;
+      child = launch(spec, this.logPath, this.options.resolveEnv(spec.slug));
     } catch (error) {
       this.failedToSpawn(error);
       return;

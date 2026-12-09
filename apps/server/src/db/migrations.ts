@@ -24,6 +24,15 @@ const MIGRATIONS: readonly string[] = [
 
   create index deploys_by_app on deploys (app_slug, id desc);
   `,
+  `
+  create table env_vars (
+    app_slug text not null references apps (slug) on delete cascade,
+    key text not null,
+    sealed text not null,
+    updated_at integer not null,
+    primary key (app_slug, key)
+  ) strict;
+  `,
 ];
 
 function currentVersion(db: DatabaseSync): number {
