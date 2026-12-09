@@ -40,6 +40,28 @@ const MIGRATIONS: readonly string[] = [
     updated_at integer not null
   ) strict;
   `,
+  `
+  create table sessions (
+    token_hash blob primary key,
+    created_at integer not null,
+    expires_at integer not null
+  ) strict;
+  `,
+  `
+  create table apps_next (
+    slug text primary key,
+    repo text not null collate nocase,
+    branch text not null,
+    port integer not null unique,
+    domain text unique,
+    created_at integer not null,
+    unique (repo, branch)
+  ) strict;
+
+  insert into apps_next select slug, repo, branch, port, domain, created_at from apps;
+  drop table apps;
+  alter table apps_next rename to apps;
+  `,
 ];
 
 function currentVersion(db: DatabaseSync): number {
@@ -47,7 +69,7 @@ function currentVersion(db: DatabaseSync): number {
   return Number(row?.user_version ?? 0);
 }
 
-export function migrate(db: DatabaseSync): number {
+function applyPending(db: DatabaseSync): void {
   for (let version = currentVersion(db); version < MIGRATIONS.length; version += 1) {
     const sql = MIGRATIONS[version];
     if (sql === undefined) break;
@@ -60,6 +82,16 @@ export function migrate(db: DatabaseSync): number {
       db.exec("rollback");
       throw error;
     }
+  }
+}
+
+// rebuilding a table with foreign keys on would cascade its children into the void
+export function migrate(db: DatabaseSync): number {
+  db.exec("pragma foreign_keys = off");
+  try {
+    applyPending(db);
+  } finally {
+    db.exec("pragma foreign_keys = on");
   }
   return currentVersion(db);
 }

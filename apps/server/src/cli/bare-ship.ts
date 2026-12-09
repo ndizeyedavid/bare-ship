@@ -3,13 +3,16 @@ import { type SocketResponse, socketRequest } from "./socket-request.ts";
 
 const USAGE = `usage: bare-ship <command>
   apps                                          list apps and their state
+  login-link                                    print a one-time link that logs you in to the dashboard
   github                                        show whether a GitHub App is connected
   github-setup                                  print a one-time link that connects GitHub
   repos                                         repositories the GitHub App can read
   deploy <slug>                                 deploy the current head of the app's branch
-  add <slug> <owner/repo> <branch> <port> <domain>
+  add <slug> <owner/repo> <branch> [port] [domain]
   deploys <slug>                                recent deploys
   restart <slug>
+  stop <slug>
+  remove <slug>                                 stop the app and delete its releases, logs and settings
   rollback <slug>                               switch to the previous live release
   env <slug>                                    list env var names
   env-set <slug> [KEY=VALUE ...]                with no pairs, reads KEY=VALUE lines from stdin
@@ -34,6 +37,7 @@ function stdinPairs(): string[] {
 
 function send(command: string | undefined, slug: string | undefined, rest: string[]): Promise<SocketResponse> | null {
   if (command === "apps") return socketRequest("GET", "/apps");
+  if (command === "login-link") return socketRequest("POST", "/login-link");
   if (command === "github") return socketRequest("GET", "/github");
   if (command === "github-setup") return socketRequest("POST", "/github/setup");
   if (command === "repos") return socketRequest("GET", "/github/repos");
@@ -41,11 +45,13 @@ function send(command: string | undefined, slug: string | undefined, rest: strin
   const app = `/apps/${encodeURIComponent(slug)}`;
   const [repo, branch, port, domain] = rest;
 
-  if (command === "add" && repo && branch && port && domain) {
-    return socketRequest("POST", "/apps", { slug, repo, branch, port: Number(port), domain });
+  if (command === "add" && repo && branch) {
+    return socketRequest("POST", "/apps", { slug, repo, branch, ...(port ? { port: Number(port) } : {}), ...(domain ? { domain } : {}) });
   }
   if (command === "deploy") return socketRequest("POST", `${app}/deploy`);
   if (command === "deploys") return socketRequest("GET", `${app}/deploys`);
+  if (command === "stop") return socketRequest("POST", `${app}/stop`);
+  if (command === "remove") return socketRequest("DELETE", app);
   if (command === "restart") return socketRequest("POST", `${app}/restart`);
   if (command === "rollback") return socketRequest("POST", `${app}/rollback`);
   if (command === "env") return socketRequest("GET", `${app}/env`);

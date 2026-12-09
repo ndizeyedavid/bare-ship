@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { trackedDeploy } from "../../src/deploy/tracked-deploy.ts";
 import { DeployStore } from "../../src/deploys/deploy-store.ts";
 import { EnvStore } from "../../src/env/env-store.ts";
 import { loadMasterKey } from "../../src/env/secret-box.ts";
-import { releaseDir, runRecordPath } from "../../src/paths.ts";
+import { nginxDir, releaseDir, runRecordPath } from "../../src/paths.ts";
 import { activeRelease } from "../../src/releases/activate.ts";
 import { NativeSupervisor } from "../../src/supervisor/native-supervisor.ts";
 import { type GitFixture, createGitFixture, server } from "./git-fixture.ts";
@@ -40,7 +40,8 @@ before(() => {
   fixture = createGitFixture(home, APP.repo);
 
   const db = openDatabase(IN_MEMORY);
-  new AppStore(db).save(APP);
+  const apps = new AppStore(db);
+  apps.save(APP);
   deploys = new DeployStore(db);
   const env = new EnvStore(db, loadMasterKey());
   env.set(APP.slug, "GREETING", "hi");
@@ -50,6 +51,7 @@ before(() => {
     domain: "platform.example.com",
     publicUrl: "http://platform.example.com",
     githubApi: "http://127.0.0.1:1",
+    webDir: join(home, "web"),
     webhookSecret: "x".repeat(32),
     gitBase: fixture.gitBase,
     nginxBin: "/bin/true",
@@ -58,7 +60,7 @@ before(() => {
     buildTimeoutMs: 120_000,
     startTimeoutMs: 3_000,
   };
-  deps = { config, supervisor, env, sourceToken: async () => null };
+  deps = { config, apps, supervisor, env, sourceToken: async () => null };
 });
 
 after(async () => {
@@ -90,4 +92,20 @@ test("a manual rollback returns to the previous live release", async () => {
   assert.equal(await rollback(supervisor, deploys, APP), good);
   assert.equal(await answer(), "v1 greeting=hi");
   assert.equal(deploys.latest(APP.slug, 1)[0]?.status, "live");
+});
+
+test("a first deploy that will not start leaves no release behind", async () => {
+  const fresh = { ...APP, slug: "fresh", port: 47312, domain: "fresh.example.com" };
+  const broken = fixture.commit("process.exit(1);");
+  await assert.rejects(deploy(deps, fresh, broken), /must listen on the PORT/);
+  assert.equal(activeRelease(fresh.slug), null);
+  assert.equal(existsSync(releaseDir(fresh.slug, broken)), false);
+});
+
+test("deploying the release that is already active republishes its site", async () => {
+  const site = join(nginxDir(), `${APP.domain}.conf`);
+  const active = activeRelease(APP.slug) ?? "";
+  rmSync(site);
+  await deploy(deps, APP, active);
+  assert.match(readFileSync(site, "utf8"), new RegExp(`127.0.0.1:${APP.port}`));
 });

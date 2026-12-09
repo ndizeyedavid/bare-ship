@@ -21,6 +21,10 @@ export function activateRelease(slug: string, sha: string): string | null {
   return previous;
 }
 
+export function deactivateRelease(slug: string): void {
+  rmSync(currentLink(slug), { force: true });
+}
+
 export function pruneReleases(slug: string, keep: number): string[] {
   const root = releasesDir(slug);
   const active = activeRelease(slug);

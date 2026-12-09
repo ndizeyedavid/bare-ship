@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { isDomain, isPort } from "./validation.ts";
 
 export interface Config {
@@ -6,6 +7,7 @@ export interface Config {
   publicUrl: string;
   webhookSecret: string | null;
   githubApi: string;
+  webDir: string;
   gitBase: string;
   nginxBin: string;
   nginxInclude: string;
@@ -46,6 +48,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: env.BARE_SHIP_PUBLIC_URL ?? `http://${domain}`,
     webhookSecret: webhookSecret === "" ? null : webhookSecret,
     githubApi: env.BARE_SHIP_GITHUB_API ?? "https://api.github.com",
+    webDir: env.BARE_SHIP_WEB_DIR ?? fileURLToPath(new URL("../../web/dist", import.meta.url)),
     gitBase: env.BARE_SHIP_GIT_BASE ?? "https://github.com/",
     nginxBin: env.BARE_SHIP_NGINX_BIN ?? "nginx",
     nginxInclude: env.BARE_SHIP_NGINX_INCLUDE ?? "/etc/nginx/conf.d/bare-ship.conf",

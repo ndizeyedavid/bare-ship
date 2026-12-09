@@ -1,11 +1,17 @@
 import fastify, { type FastifyInstance } from "fastify";
+import type { AdminDeps } from "../admin/admin-deps.ts";
+import type { GitHubAdminDeps } from "../admin/github-routes.ts";
+import { type AuthDeps, registerAuthRoutes } from "../auth/auth-routes.ts";
 import type { BuildQueue } from "../builds/build-queue.ts";
 import { type SetupDeps, registerSetupRoutes } from "../github/setup-routes.ts";
 import { type WebhookDeps, registerWebhookRoute } from "../webhooks/webhook-route.ts";
+import { registerDashboardApi } from "./dashboard-api.ts";
+import { registerStaticFiles } from "./static-files.ts";
 
 export interface ServerDeps extends WebhookDeps {
   queue: BuildQueue;
   setup?: SetupDeps;
+  dashboard?: { auth: AuthDeps; admin: AdminDeps; github: GitHubAdminDeps; webDir: string };
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -13,5 +19,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   server.get("/_bare_ship/health", async () => ({ ok: true, queued: deps.queue.size }));
   registerWebhookRoute(server, deps);
   if (deps.setup) registerSetupRoutes(server, deps.setup);
+  if (deps.dashboard) {
+    registerAuthRoutes(server, deps.dashboard.auth);
+    registerDashboardApi(server, deps.dashboard.auth, deps.dashboard.admin, deps.dashboard.github);
+    registerStaticFiles(server, deps.dashboard.webDir);
+  }
   return server;
 }

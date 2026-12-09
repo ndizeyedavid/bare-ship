@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { AppConfig } from "../apps/app-store.ts";
+import { appUrl } from "../apps/app-url.ts";
 import { rollback } from "../deploy/rollback.ts";
 import { startApp } from "../deploy/start-app.ts";
 import { activeRelease } from "../releases/activate.ts";
 import { type AdminDeps, type SlugParams, requireApp } from "./admin-deps.ts";
+import { registerApp } from "./app-registration.ts";
 import { HttpError } from "./http-error.ts";
 
 const DEPLOY_HISTORY = 20;
@@ -12,6 +14,7 @@ async function describeApp(deps: AdminDeps, app: AppConfig) {
   const status = await deps.supervisor.status(app.slug).catch(() => null);
   return {
     ...app,
+    url: appUrl(deps.config, app),
     release: activeRelease(app.slug),
     state: status?.state ?? "never started",
     pid: status?.pid ?? null,
@@ -23,7 +26,10 @@ async function describeApp(deps: AdminDeps, app: AppConfig) {
 export function registerAppRoutes(server: FastifyInstance, deps: AdminDeps): void {
   server.get("/apps", async () => Promise.all(deps.apps.all().map((app) => describeApp(deps, app))));
 
-  server.post("/apps", async (request) => deps.apps.save(request.body as AppConfig));
+  server.post("/apps", async (request) => {
+    const { app, notes } = await registerApp(deps, request.body);
+    return { ...(await describeApp(deps, app)), notes };
+  });
 
   server.get<SlugParams>("/apps/:slug/deploys", async (request) => {
     const app = requireApp(deps, request.params.slug);

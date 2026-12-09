@@ -1,18 +1,20 @@
 import { rmSync } from "node:fs";
-import type { AppConfig } from "../apps/app-store.ts";
+import type { AppConfig, AppStore } from "../apps/app-store.ts";
 import { buildRelease } from "../builds/build-release.ts";
 import { fetchSource } from "../builds/fetch-source.ts";
 import type { Config } from "../config.ts";
 import type { EnvStore } from "../env/env-store.ts";
-import { applySite } from "../nginx/apply-site.ts";
 import { buildLogPath, releaseDir } from "../paths.ts";
-import { activateRelease, activeRelease, pruneReleases } from "../releases/activate.ts";
+import { activateRelease, activeRelease, deactivateRelease, pruneReleases } from "../releases/activate.ts";
 import { note } from "../supervisor/log-file.ts";
 import type { Supervisor } from "../supervisor/supervisor.ts";
+import { ensurePort } from "./ensure-port.ts";
+import { publishApp } from "./publish-site.ts";
 import { startApp } from "./start-app.ts";
 
 export interface DeployDeps {
   config: Config;
+  apps: AppStore;
   supervisor: Supervisor;
   env: EnvStore;
   sourceToken(repo: string): Promise<string | null>;
@@ -27,6 +29,7 @@ function describe(error: unknown): string {
 async function revert(deps: DeployDeps, app: AppConfig, previous: string | null, logPath: string): Promise<void> {
   if (previous === null) {
     await deps.supervisor.stop(app.slug).catch(() => undefined);
+    deactivateRelease(app.slug);
     return;
   }
   activateRelease(app.slug, previous);
@@ -42,13 +45,25 @@ async function switchTo(deps: DeployDeps, app: AppConfig, sha: string, logPath: 
     await revert(deps, app, previous, logPath);
     throw error;
   }
-  await applySite({ domain: app.domain, controlPort: deps.config.port, appPort: app.port }, deps.config.nginxBin);
+  await publish(deps, app);
 }
 
-export async function deploy(deps: DeployDeps, app: AppConfig, sha: string): Promise<void> {
-  const logPath = buildLogPath(app.slug, sha);
+function publish(deps: DeployDeps, app: AppConfig): Promise<unknown> {
+  return publishApp(deps.config, deps.apps.all(), app);
+}
+
+async function ensureServing(deps: DeployDeps, app: AppConfig): Promise<void> {
+  const status = await deps.supervisor.status(app.slug).catch(() => null);
+  if (status?.state !== "running") await startApp(deps.supervisor, app, deps.config.startTimeoutMs);
+  await publish(deps, app);
+}
+
+export async function deploy(deps: DeployDeps, requested: AppConfig, sha: string): Promise<void> {
+  const logPath = buildLogPath(requested.slug, sha);
+  const app = await ensurePort(deps.supervisor, deps.apps, requested, logPath);
   if (activeRelease(app.slug) === sha) {
-    note(logPath, "deploy: already live, nothing to do");
+    note(logPath, "deploy: already built, making sure it is running and published");
+    await ensureServing(deps, app);
     return;
   }
 

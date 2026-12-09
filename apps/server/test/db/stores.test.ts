@@ -40,7 +40,8 @@ test("saving again updates the app, and unsafe or clashing values are refused", 
 
   assert.throws(() => apps.save({ ...APP, slug: "../x" }), InvalidAppError);
   assert.throws(() => apps.save({ ...APP, domain: "x.com; drop" }), InvalidAppError);
-  assert.throws(() => apps.save({ ...APP, slug: "other", repo: "owner/other", domain: "other.example.com" }));
+  assert.throws(() => apps.save({ ...APP, slug: "other", repo: "owner/other", domain: "other.example.com" }), /port \d+ is already used by hello/);
+  assert.throws(() => apps.save({ ...APP, slug: "other", repo: "owner/other", port: APP.port + 1 }), /domain .* is already used by hello/);
   assert.equal(apps.all().length, 1);
 });
 
@@ -72,4 +73,11 @@ test("removing an app removes its deploys", () => {
   deploys.queue("hello", SHA);
   assert.equal(apps.remove("hello"), true);
   assert.deepEqual(deploys.latest("hello", 10), []);
+});
+
+test("several apps can go without a domain", () => {
+  const apps = new AppStore(openDatabase(IN_MEMORY));
+  apps.save({ ...APP, domain: null });
+  apps.save({ ...APP, slug: "other", repo: "owner/other", port: APP.port + 1, domain: null });
+  assert.deepEqual(apps.all().map((app) => app.domain), [null, null]);
 });

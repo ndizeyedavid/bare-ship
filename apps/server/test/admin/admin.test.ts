@@ -6,6 +6,7 @@ import { before, test } from "node:test";
 import { buildAdminServer } from "../../src/admin/admin-server.ts";
 import { AppStore } from "../../src/apps/app-store.ts";
 import { BuildQueue } from "../../src/builds/build-queue.ts";
+import { loadConfig } from "../../src/config.ts";
 import { IN_MEMORY, openDatabase } from "../../src/db/database.ts";
 import { DeployStore } from "../../src/deploys/deploy-store.ts";
 import { EnvStore } from "../../src/env/env-store.ts";
@@ -31,6 +32,7 @@ function admin() {
     deploys: new DeployStore(db),
     supervisor: idleSupervisor,
     queue: new BuildQueue(() => undefined),
+    config: loadConfig({ BARE_SHIP_DOMAIN: "platform.example.com", BARE_SHIP_NGINX_BIN: "/bin/true" }),
   });
 }
 
@@ -70,4 +72,18 @@ test("unknown apps and apps without a release get clear errors", async () => {
   assert.equal((await server.inject({ method: "GET", url: "/apps/ghost/env" })).statusCode, 404);
   assert.equal((await server.inject({ method: "POST", url: "/apps/web/restart" })).statusCode, 409);
   assert.equal((await server.inject({ method: "POST", url: "/apps/web/rollback" })).statusCode, 400);
+});
+
+test("a taken or missing port is replaced with a free one, and the app is told why", async () => {
+  const server = admin();
+  await server.inject({ method: "POST", url: "/apps", payload: APP });
+  const clash = (await server.inject({ method: "POST", url: "/apps", payload: { slug: "api", repo: "owner/api", branch: "main", port: APP.port } })).json();
+  assert.notEqual(clash.port, APP.port);
+  assert.match(clash.notes[0], /port 4701 is used by web, so port \d+ is used instead/);
+  assert.equal(clash.domain, null);
+  assert.match(clash.url, /\/api\/$/);
+
+  const unasked = (await server.inject({ method: "POST", url: "/apps", payload: { slug: "jobs", repo: "owner/jobs", branch: "main" } })).json();
+  assert.deepEqual(unasked.notes, []);
+  assert.equal(new Set([APP.port, clash.port, unasked.port]).size, 3);
 });

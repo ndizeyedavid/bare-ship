@@ -7,12 +7,12 @@ export interface AppConfig {
   repo: string;
   branch: string;
   port: number;
-  domain: string;
+  domain: string | null;
 }
 
 export class InvalidAppError extends Error {
-  constructor() {
-    super("invalid app: check slug, repo, branch, port and domain");
+  constructor(message = "invalid app: check slug, repo, branch, port and domain") {
+    super(message);
     this.name = "InvalidAppError";
   }
 }
@@ -23,7 +23,8 @@ function toAppConfig(raw: unknown): AppConfig | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { slug, repo, branch, port, domain } = raw as Record<string, unknown>;
   if (typeof slug !== "string" || !SLUG_PATTERN.test(slug)) return null;
-  if (!isRepo(repo) || !isBranch(branch) || !isPort(port) || !isDomain(domain)) return null;
+  if (!isRepo(repo) || !isBranch(branch) || !isPort(port)) return null;
+  if (domain !== null && !isDomain(domain)) return null;
   return { slug, repo, branch, port, domain };
 }
 
@@ -57,6 +58,7 @@ export class AppStore {
   save(candidate: AppConfig): AppConfig {
     const app = toAppConfig(candidate);
     if (!app) throw new InvalidAppError();
+    this.assertFree(app);
     this.db
       .prepare(
         `insert into apps (${COLUMNS}, created_at) values (?, ?, ?, ?, ?, ?)
@@ -69,6 +71,14 @@ export class AppStore {
 
   remove(slug: string): boolean {
     return this.db.prepare("delete from apps where slug = ?").run(slug).changes > 0;
+  }
+
+  private assertFree(app: AppConfig): void {
+    const sameDomain = (other: AppConfig) => app.domain !== null && other.domain === app.domain;
+    const clash = this.all().find((other) => other.slug !== app.slug && (sameDomain(other) || other.port === app.port));
+    if (!clash) return;
+    const taken = sameDomain(clash) ? `domain ${app.domain}` : `port ${app.port}`;
+    throw new InvalidAppError(`${taken} is already used by ${clash.slug}`);
   }
 
   private one(sql: string, ...params: string[]): AppConfig | undefined {

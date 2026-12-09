@@ -28,7 +28,11 @@ function put(path: string, content: string | null): void {
   renameSync(`${path}.tmp`, path);
 }
 
-export async function writeChecked(path: string, next: string, nginxBin: string): Promise<"unchanged" | "reloaded"> {
+export async function writeChecked(
+  path: string,
+  next: string | null,
+  nginxBin: string,
+): Promise<"unchanged" | "reloaded"> {
   const previous = readOrNull(path);
   if (previous === next) return "unchanged";
 

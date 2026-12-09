@@ -9,6 +9,10 @@ import type { Supervisor } from "../supervisor/supervisor.ts";
 const PORT_WAIT_MS = 20_000;
 const SETTLE_MS = 500;
 
+function portError(port: number, detail = ""): Error {
+  return new Error(`app did not open port ${port}${detail}; it must listen on the PORT environment variable`);
+}
+
 export async function startApp(supervisor: Supervisor, app: AppConfig, timeoutMs = PORT_WAIT_MS): Promise<void> {
   const start = startCommand(readManifest(currentLink(app.slug)));
   const started = await supervisor.start({
@@ -18,12 +22,12 @@ export async function startApp(supervisor: Supervisor, app: AppConfig, timeoutMs
     args: start.args,
     env: { PORT: String(app.port), HOST: "127.0.0.1" },
   });
-  if (!(await waitForPort(app.port, timeoutMs))) throw new Error(`app did not open port ${app.port}`);
+  if (!(await waitForPort(app.port, timeoutMs))) throw portError(app.port);
 
   await sleep(SETTLE_MS);
   const settled = await supervisor.status(app.slug);
   const sameProcess = settled.state === "running" && settled.pid === started.pid;
   if (!sameProcess || !(await waitForPort(app.port, SETTLE_MS))) {
-    throw new Error(`app did not open port ${app.port} and stay up`);
+    throw portError(app.port, " and stay up");
   }
 }
