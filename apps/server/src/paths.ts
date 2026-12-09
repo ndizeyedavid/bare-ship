@@ -25,8 +25,8 @@ export function nginxDir(): string {
   return join(bareShipHome(), "nginx");
 }
 
-export function appRegistryPath(): string {
-  return join(bareShipHome(), "apps.json");
+export function dbPath(): string {
+  return join(bareShipHome(), "db.sqlite");
 }
 
 export function releasesDir(slug: string): string {
