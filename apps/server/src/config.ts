@@ -3,7 +3,9 @@ import { isDomain, isPort } from "./validation.ts";
 export interface Config {
   port: number;
   domain: string;
-  webhookSecret: string;
+  publicUrl: string;
+  webhookSecret: string | null;
+  githubApi: string;
   gitBase: string;
   nginxBin: string;
   nginxInclude: string;
@@ -33,13 +35,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   if (!isPort(port)) throw new ConfigError("BARE_SHIP_PORT");
   if (!isDomain(domain)) throw new ConfigError("BARE_SHIP_DOMAIN");
-  if (webhookSecret.length < MIN_SECRET_LENGTH) throw new ConfigError("BARE_SHIP_WEBHOOK_SECRET is too short");
+  if (webhookSecret !== "" && webhookSecret.length < MIN_SECRET_LENGTH) {
+    throw new ConfigError("BARE_SHIP_WEBHOOK_SECRET is too short");
+  }
   if (!Number.isInteger(buildMaxRssMb) || buildMaxRssMb < 32) throw new ConfigError("BARE_SHIP_BUILD_MAX_RSS_MB");
 
   return {
     port,
     domain,
-    webhookSecret,
+    publicUrl: env.BARE_SHIP_PUBLIC_URL ?? `http://${domain}`,
+    webhookSecret: webhookSecret === "" ? null : webhookSecret,
+    githubApi: env.BARE_SHIP_GITHUB_API ?? "https://api.github.com",
     gitBase: env.BARE_SHIP_GIT_BASE ?? "https://github.com/",
     nginxBin: env.BARE_SHIP_NGINX_BIN ?? "nginx",
     nginxInclude: env.BARE_SHIP_NGINX_INCLUDE ?? "/etc/nginx/conf.d/bare-ship.conf",
