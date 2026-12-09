@@ -1,0 +1,11 @@
+{
+  "name": "fixture-sqlite-better",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node main.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  }
+}
