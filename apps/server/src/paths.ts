@@ -29,6 +29,10 @@ export function masterKeyPath(): string {
   return join(bareShipHome(), "master.key");
 }
 
+export function gitAskpassPath(): string {
+  return join(bareShipHome(), "git-askpass.sh");
+}
+
 export function controlSocketPath(): string {
   return join(bareShipHome(), "control.sock");
 }

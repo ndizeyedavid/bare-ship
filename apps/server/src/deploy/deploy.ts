@@ -15,6 +15,7 @@ export interface DeployDeps {
   config: Config;
   supervisor: Supervisor;
   env: EnvStore;
+  sourceToken(repo: string): Promise<string | null>;
 }
 
 const KEPT_RELEASES = 3;
@@ -54,7 +55,11 @@ export async function deploy(deps: DeployDeps, app: AppConfig, sha: string): Pro
   const dir = releaseDir(app.slug, sha);
   const limits = { maxRssMb: deps.config.buildMaxRssMb, timeoutMs: deps.config.buildTimeoutMs };
   try {
-    await fetchSource({ repoUrl: `${deps.config.gitBase}${app.repo}.git`, sha, dir, logPath }, limits);
+    const token = await deps.sourceToken(app.repo).catch((error: unknown) => {
+      note(logPath, `no GitHub token, fetching anonymously: ${describe(error)}`);
+      return null;
+    });
+    await fetchSource({ repoUrl: `${deps.config.gitBase}${app.repo}.git`, token, sha, dir, logPath }, limits);
     await buildRelease(dir, logPath, limits, deps.env.resolve(app.slug));
     await switchTo(deps, app, sha, logPath);
     pruneReleases(app.slug, KEPT_RELEASES);
