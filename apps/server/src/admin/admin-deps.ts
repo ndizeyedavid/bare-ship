@@ -15,6 +15,7 @@ export interface AdminDeps {
   queue: BuildQueue;
   config: Config;
   requestBuild?: RequestBuild;
+  isNodeRepo?(app: AppConfig): Promise<boolean | null>;
 }
 
 export interface SlugParams {

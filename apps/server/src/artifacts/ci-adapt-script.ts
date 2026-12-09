@@ -1,4 +1,5 @@
 import { NEXT_CONFIG, renderNextConfig } from "../frameworks/next-config.ts";
+import { NOT_A_NODE_APP } from "../releases/package-manifest.ts";
 import { VITE_CONFIG, renderViteConfig } from "../frameworks/vite-config.ts";
 
 const MARK = "__ORIGINAL_CONFIG__";
@@ -7,6 +8,10 @@ const RUN = `
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
+if (!existsSync("package.json")) {
+  console.log("::error::" + notNode);
+  process.exit(1);
+}
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 const plan = deps.includes("next") ? plans.next : deps.includes("vite") ? plans.vite : null;
@@ -43,5 +48,5 @@ export function renderAdaptScript(basePath: string | null): string {
     next: basePath === null ? null : { ...NEXT_CONFIG, wrapped: renderNextConfig(MARK, basePath), bare: renderNextConfig(null, basePath) },
     vite: { ...VITE_CONFIG, wrapped: renderViteConfig(MARK, basePath), bare: renderViteConfig(null, basePath) },
   };
-  return [`const mark = ${JSON.stringify(MARK)};`, `const plans = ${JSON.stringify(plans)};`, RUN].join("\n");
+  return [`const mark = ${JSON.stringify(MARK)};`, `const notNode = ${JSON.stringify(NOT_A_NODE_APP)};`, `const plans = ${JSON.stringify(plans)};`, RUN].join("\n");
 }

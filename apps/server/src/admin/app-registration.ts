@@ -35,5 +35,7 @@ export async function registerApp(deps: AdminDeps, raw: unknown): Promise<Regist
     port: picked.port,
     domain: text(body, "domain") || null,
   });
-  return { app, notes: picked.note ? [picked.note] : [] };
+  const notes = picked.note ? [picked.note] : [];
+  if ((await deps.isNodeRepo?.(app)) === false) notes.push(`${app.repo} has no package.json on ${app.branch}, so it will not deploy: bare-ship only deploys Node apps`);
+  return { app, notes };
 }

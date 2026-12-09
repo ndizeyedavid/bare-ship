@@ -1,6 +1,7 @@
 import { buildAdminServer, listenOnSocket } from "./admin/admin-server.ts";
 import { buildServer } from "./api/server.ts";
 import { type AppConfig, AppStore } from "./apps/app-store.ts";
+import { hasPackageJson } from "./github/repo-manifest.ts";
 import { OidcKeys } from "./artifacts/oidc-keys.ts";
 import { createRequestBuild } from "./artifacts/request-build.ts";
 import { OneTimeTokens } from "./auth/one-time-tokens.ts";
@@ -77,7 +78,12 @@ function onPush(app: AppConfig, sha: string): void {
   log(`push ${app.slug}@${sha.slice(0, 7)}: waiting for the build from GitHub Actions`);
 }
 const { publicUrl } = config;
-const adminDeps = { apps, env, deploys, supervisor, queue, config, requestBuild };
+async function isNodeRepo(app: AppConfig): Promise<boolean | null> {
+  const github = store.load();
+  return github ? hasPackageJson(client, github, app.repo, app.branch) : null;
+}
+
+const adminDeps = { apps, env, deploys, supervisor, queue, config, requestBuild, isNodeRepo };
 const githubDeps = { publicUrl, store, client, sessions, launch, sourceToken };
 const server = buildServer({
   secret: () => store.load()?.webhookSecret ?? config.webhookSecret,

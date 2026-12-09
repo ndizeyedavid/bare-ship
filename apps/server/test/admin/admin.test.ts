@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { before, test } from "node:test";
+import type { AdminDeps } from "../../src/admin/admin-deps.ts";
 import { buildAdminServer } from "../../src/admin/admin-server.ts";
 import { AppStore } from "../../src/apps/app-store.ts";
 import { BuildQueue } from "../../src/builds/build-queue.ts";
@@ -23,7 +24,7 @@ const idleSupervisor: Supervisor = {
   logs: async function* () {},
 };
 
-function admin() {
+function admin(extra: Partial<AdminDeps> = {}) {
   const db = openDatabase(IN_MEMORY);
   const env = new EnvStore(db, loadMasterKey(join(process.env.BARE_SHIP_HOME as string, "master.key")));
   return buildAdminServer({
@@ -33,6 +34,7 @@ function admin() {
     supervisor: idleSupervisor,
     queue: new BuildQueue(() => undefined),
     config: loadConfig({ BARE_SHIP_DOMAIN: "platform.example.com", BARE_SHIP_NGINX_BIN: "/bin/true" }),
+    ...extra,
   });
 }
 
@@ -86,4 +88,10 @@ test("a taken or missing port is replaced with a free one, and the app is told w
   const unasked = (await server.inject({ method: "POST", url: "/apps", payload: { slug: "jobs", repo: "owner/jobs", branch: "main" } })).json();
   assert.deepEqual(unasked.notes, []);
   assert.equal(new Set([APP.port, clash.port, unasked.port]).size, 3);
+});
+
+test("adding a repository without a package.json warns that it will not deploy", async () => {
+  const server = admin({ isNodeRepo: async () => false });
+  const added = (await server.inject({ method: "POST", url: "/apps", payload: { slug: "api", repo: "owner/flask-api", branch: "main" } })).json();
+  assert.match(added.notes[0], /owner\/flask-api has no package\.json on main/);
 });

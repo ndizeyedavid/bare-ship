@@ -169,3 +169,10 @@ test("the workflow script loads the app's env vars into the build and masks them
   assert.match(written, /^API_KEY<<(bare_ship_\S+)\ns3cret\n\1\n/);
   assert.match(written, /NOTE<<(bare_ship_\S+)\ntwo\nlines\n\1\n$/);
 });
+
+test("the workflow script says plainly when the repository is not a Node app", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bare-ship-ci-"));
+  writeFileSync(join(dir, "adapt.mjs"), renderAdaptScript(null));
+  const run = promisify(execFile)(process.execPath, ["adapt.mjs"], { cwd: dir, env: { PATH: process.env.PATH ?? "" } });
+  await assert.rejects(run, (error: { stdout: string }) => /::error::there is no package\.json/.test(error.stdout));
+});
