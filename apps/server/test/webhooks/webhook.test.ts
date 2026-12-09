@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { buildServer } from "../../src/api/server.ts";
-import { type AppConfig, AppRegistry } from "../../src/apps/app-registry.ts";
+import { type AppConfig, AppStore } from "../../src/apps/app-store.ts";
 import { BuildQueue } from "../../src/builds/build-queue.ts";
+import { IN_MEMORY, openDatabase } from "../../src/db/database.ts";
 import { parsePush } from "../../src/webhooks/push-event.ts";
 import { isValidSignature } from "../../src/webhooks/signature.ts";
 
@@ -21,9 +22,11 @@ function pushBody(overrides: Record<string, unknown> = {}): string {
 
 function harness() {
   const pushes: string[] = [];
+  const registry = new AppStore(openDatabase(IN_MEMORY));
+  registry.save(APP);
   const server = buildServer({
     secret: SECRET,
-    registry: new AppRegistry([APP]),
+    registry,
     queue: new BuildQueue(() => undefined),
     onPush: (app, sha) => pushes.push(`${app.slug}@${sha}`),
   });

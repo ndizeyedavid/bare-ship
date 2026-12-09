@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { AppConfig, AppRegistry } from "../apps/app-registry.ts";
+import type { AppConfig, AppStore } from "../apps/app-store.ts";
 import { parsePush } from "./push-event.ts";
 import { isValidSignature } from "./signature.ts";
 
 export interface WebhookDeps {
   secret: string;
-  registry: AppRegistry;
+  registry: AppStore;
   onPush(app: AppConfig, sha: string): void;
 }
 

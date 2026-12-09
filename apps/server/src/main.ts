@@ -1,8 +1,10 @@
 import { buildServer } from "./api/server.ts";
-import { AppRegistry } from "./apps/app-registry.ts";
+import { AppStore } from "./apps/app-store.ts";
 import { BuildQueue } from "./builds/build-queue.ts";
 import { loadConfig } from "./config.ts";
-import { deploy } from "./deploy/deploy.ts";
+import { openDatabase } from "./db/database.ts";
+import { trackedDeploy } from "./deploy/tracked-deploy.ts";
+import { DeployStore } from "./deploys/deploy-store.ts";
 import { applySite } from "./nginx/apply-site.ts";
 import { activeRelease } from "./releases/activate.ts";
 import { NativeSupervisor } from "./supervisor/native-supervisor.ts";
@@ -16,7 +18,11 @@ function describe(error: unknown): string {
 }
 
 const config = loadConfig();
-const registry = AppRegistry.load();
+const db = openDatabase();
+const registry = new AppStore(db);
+const deploys = new DeployStore(db);
+const abandoned = deploys.failUnfinished("control plane restarted before this deploy finished");
+if (abandoned > 0) log(`${abandoned} unfinished deploy(s) marked failed`);
 const supervisor = new NativeSupervisor();
 supervisor.recover();
 
@@ -27,9 +33,10 @@ const server = buildServer({
   queue,
   onPush: (app, sha) => {
     const label = `${app.slug}@${sha.slice(0, 7)}`;
+    const id = deploys.queue(app.slug, sha);
     log(`deploy ${label} queued`);
     queue.enqueue(label, async () => {
-      await deploy({ config, supervisor }, app, sha);
+      await trackedDeploy({ config, supervisor }, deploys, id, app, sha);
       log(`deploy ${label} live`);
     });
   },
@@ -47,6 +54,7 @@ log(`control plane on 127.0.0.1:${config.port}, ${registry.all().length} app(s) 
 async function shutdown(): Promise<void> {
   await server.close();
   supervisor.close();
+  db.close();
   process.exit(0);
 }
 

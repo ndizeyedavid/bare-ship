@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import type { AppConfig } from "../apps/app-registry.ts";
+import type { AppConfig } from "../apps/app-store.ts";
 import { buildRelease } from "../builds/build-release.ts";
 import { fetchSource } from "../builds/fetch-source.ts";
 import type { Config } from "../config.ts";
