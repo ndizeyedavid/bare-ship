@@ -37,7 +37,12 @@ test("start command prefers running node directly", () => {
     command: process.execPath,
     args: ["server.js"],
   });
+  assert.deepEqual(startCommand({ scripts: { start: "nodemon ./src/server.js" }, main: null }), {
+    command: process.execPath,
+    args: ["./src/server.js"],
+  });
   assert.deepEqual(startCommand({ scripts: { start: "next start" }, main: null }), { command: "npm", args: ["run", "start"] });
+  assert.deepEqual(startCommand({ scripts: { start: "nodemon --exec sh x.js" }, main: null }).command, "npm");
   assert.deepEqual(startCommand({ scripts: { start: "node ../../x.js" }, main: null }).command, "npm");
   assert.deepEqual(startCommand({ scripts: {}, main: "index.js" }).args, ["index.js"]);
   assert.throws(() => startCommand({ scripts: {}, main: null }));

@@ -5,14 +5,14 @@ export interface StartCommand {
   args: string[];
 }
 
-const NODE_SCRIPT = /^node\s+([A-Za-z0-9_][A-Za-z0-9_./-]*)$/;
-const SAFE_FILE = /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+const NODE_SCRIPT = /^(?:node|nodemon)\s+((?:\.\/)?[A-Za-z0-9_][A-Za-z0-9_./-]*)$/;
+const SAFE_FILE = /^(?:\.\/)?[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 
 function isInsideRelease(file: string): boolean {
   return SAFE_FILE.test(file) && !file.split("/").includes("..");
 }
 
-// skipping the npm middleman saves a whole idle process, which here is a fifth of the box
+// skipping the npm middleman (and any nodemon chaperone) saves whole idle processes, each a fifth of the box
 export function startCommand(manifest: Manifest): StartCommand {
   const start = manifest.scripts.start?.trim();
   const file = start ? NODE_SCRIPT.exec(start)?.[1] : undefined;
