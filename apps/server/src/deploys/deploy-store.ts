@@ -51,6 +51,13 @@ export class DeployStore {
     return Number(result.changes);
   }
 
+  liveShas(appSlug: string): string[] {
+    const rows = this.db
+      .prepare("select sha, max(id) as newest from deploys where app_slug = ? and status = 'live' group by sha order by newest desc")
+      .all(appSlug);
+    return rows.map((row) => String(row.sha));
+  }
+
   latest(appSlug: string, limit: number): DeployRecord[] {
     const rows = this.db.prepare(`${SELECT} where app_slug = ? order by id desc limit ?`).all(appSlug, limit);
     return rows as unknown as DeployRecord[];

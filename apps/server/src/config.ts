@@ -6,8 +6,10 @@ export interface Config {
   webhookSecret: string;
   gitBase: string;
   nginxBin: string;
+  nginxInclude: string;
   buildMaxRssMb: number;
   buildTimeoutMs: number;
+  startTimeoutMs: number;
 }
 
 const MIN_SECRET_LENGTH = 20;
@@ -40,7 +42,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webhookSecret,
     gitBase: env.BARE_SHIP_GIT_BASE ?? "https://github.com/",
     nginxBin: env.BARE_SHIP_NGINX_BIN ?? "nginx",
+    nginxInclude: env.BARE_SHIP_NGINX_INCLUDE ?? "/etc/nginx/conf.d/bare-ship.conf",
     buildMaxRssMb,
     buildTimeoutMs: 20 * 60 * 1000,
+    startTimeoutMs: 20_000,
   };
 }

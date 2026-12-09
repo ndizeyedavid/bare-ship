@@ -16,8 +16,9 @@ export interface BuildLimits {
 
 const HEAP_SHARE = 0.75;
 
-export function buildEnv(limits: BuildLimits): Record<string, string> {
+export function buildEnv(limits: BuildLimits, appEnv: Record<string, string> = {}): Record<string, string> {
   return {
+    ...appEnv,
     PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
     HOME: homedir(),
     CI: "1",

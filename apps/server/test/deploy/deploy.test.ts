@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { get } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { AppStore } from "../../src/apps/app-store.ts";
+import type { Config } from "../../src/config.ts";
+import { IN_MEMORY, openDatabase } from "../../src/db/database.ts";
+import { type DeployDeps, deploy } from "../../src/deploy/deploy.ts";
+import { rollback } from "../../src/deploy/rollback.ts";
+import { trackedDeploy } from "../../src/deploy/tracked-deploy.ts";
+import { DeployStore } from "../../src/deploys/deploy-store.ts";
+import { EnvStore } from "../../src/env/env-store.ts";
+import { loadMasterKey } from "../../src/env/secret-box.ts";
+import { releaseDir, runRecordPath } from "../../src/paths.ts";
+import { activeRelease } from "../../src/releases/activate.ts";
+import { NativeSupervisor } from "../../src/supervisor/native-supervisor.ts";
+import { type GitFixture, createGitFixture, server } from "./git-fixture.ts";
+
+const APP = { slug: "web", repo: "owner/web", branch: "main", port: 47311, domain: "web.example.com" };
+const answer = () =>
+  new Promise<string>((resolve, reject) => {
+    get({ port: APP.port, host: "127.0.0.1", agent: false }, (response) => {
+      let text = "";
+      response.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      response.on("end", () => resolve(text));
+    }).on("error", reject);
+  });
+
+let fixture: GitFixture;
+let deps: DeployDeps;
+let deploys: DeployStore;
+let supervisor: NativeSupervisor;
+let good = "";
+
+before(() => {
+  const home = mkdtempSync(join(tmpdir(), "bare-ship-test-"));
+  process.env.BARE_SHIP_HOME = home;
+  fixture = createGitFixture(home, APP.repo);
+
+  const db = openDatabase(IN_MEMORY);
+  new AppStore(db).save(APP);
+  deploys = new DeployStore(db);
+  const env = new EnvStore(db, loadMasterKey());
+  env.set(APP.slug, "GREETING", "hi");
+  supervisor = new NativeSupervisor({ tickMs: 100, backoffBaseMs: 50, stopGraceMs: 2_000, resolveEnv: (slug) => env.resolve(slug) });
+  const config: Config = {
+    port: 4600,
+    domain: "platform.example.com",
+    webhookSecret: "x".repeat(32),
+    gitBase: fixture.gitBase,
+    nginxBin: "/bin/true",
+    nginxInclude: join(home, "include.conf"),
+    buildMaxRssMb: 200,
+    buildTimeoutMs: 120_000,
+    startTimeoutMs: 3_000,
+  };
+  deps = { config, supervisor, env };
+});
+
+after(async () => {
+  await supervisor.stop(APP.slug).catch(() => undefined);
+  supervisor.close();
+});
+
+test("a deploy goes live with the app's env vars, which stay out of the state file", async () => {
+  good = fixture.commit(server("v1"));
+  await trackedDeploy(deps, deploys, deploys.queue(APP.slug, good), APP, good);
+  assert.equal(await answer(), "v1 greeting=hi");
+  assert.equal(activeRelease(APP.slug), good);
+  assert.equal(readFileSync(runRecordPath(APP.slug), "utf8").includes("GREETING"), false);
+});
+
+test("a release that will not start is rolled back automatically", async () => {
+  const broken = fixture.commit("process.exit(1);");
+  await assert.rejects(deploy(deps, APP, broken), /did not open port/);
+  assert.equal(activeRelease(APP.slug), good);
+  assert.equal(await answer(), "v1 greeting=hi");
+  assert.equal(existsSync(releaseDir(APP.slug, broken)), false);
+});
+
+test("a manual rollback returns to the previous live release", async () => {
+  const next = fixture.commit(server("v3"));
+  await trackedDeploy(deps, deploys, deploys.queue(APP.slug, next), APP, next);
+  assert.equal(await answer(), "v3 greeting=hi");
+
+  assert.equal(await rollback(supervisor, deploys, APP), good);
+  assert.equal(await answer(), "v1 greeting=hi");
+  assert.equal(deploys.latest(APP.slug, 1)[0]?.status, "live");
+});
