@@ -7,6 +7,7 @@ export interface Config {
   publicUrl: string;
   webhookSecret: string | null;
   githubApi: string;
+  oidcIssuer: string;
   webDir: string;
   gitBase: string;
   nginxBin: string;
@@ -48,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: env.BARE_SHIP_PUBLIC_URL ?? `http://${domain}`,
     webhookSecret: webhookSecret === "" ? null : webhookSecret,
     githubApi: env.BARE_SHIP_GITHUB_API ?? "https://api.github.com",
+    oidcIssuer: env.BARE_SHIP_OIDC_ISSUER ?? "https://token.actions.githubusercontent.com",
     webDir: env.BARE_SHIP_WEB_DIR ?? fileURLToPath(new URL("../../web/dist", import.meta.url)),
     gitBase: env.BARE_SHIP_GIT_BASE ?? "https://github.com/",
     nginxBin: env.BARE_SHIP_NGINX_BIN ?? "nginx",

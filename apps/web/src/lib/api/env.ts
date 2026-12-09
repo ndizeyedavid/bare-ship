@@ -3,6 +3,7 @@ import { api } from "./client.ts";
 interface EnvResult {
   keys: string[];
   restarted?: boolean;
+  rebuild?: string;
 }
 
 const path = (slug: string) => `/apps/${encodeURIComponent(slug)}/env`;

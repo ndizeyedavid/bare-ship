@@ -1,4 +1,5 @@
 import type { AppConfig, AppStore } from "../apps/app-store.ts";
+import type { RequestBuild } from "../artifacts/request-build.ts";
 import type { BuildQueue } from "../builds/build-queue.ts";
 import type { Config } from "../config.ts";
 import type { DeployStore } from "../deploys/deploy-store.ts";
@@ -13,6 +14,7 @@ export interface AdminDeps {
   supervisor: Supervisor;
   queue: BuildQueue;
   config: Config;
+  requestBuild?: RequestBuild;
 }
 
 export interface SlugParams {

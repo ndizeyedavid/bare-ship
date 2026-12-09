@@ -62,6 +62,25 @@ const MIGRATIONS: readonly string[] = [
   drop table apps;
   alter table apps_next rename to apps;
   `,
+  `
+  alter table apps add column build_on text not null default 'server' check (build_on in ('server', 'github'));
+  `,
+  `
+  create table deploys_next (
+    id integer primary key,
+    app_slug text not null references apps (slug) on delete cascade,
+    sha text not null,
+    status text not null check (status in ('waiting', 'queued', 'building', 'live', 'failed')),
+    error text,
+    queued_at integer not null,
+    finished_at integer
+  ) strict;
+
+  insert into deploys_next select id, app_slug, sha, status, error, queued_at, finished_at from deploys;
+  drop table deploys;
+  alter table deploys_next rename to deploys;
+  create index deploys_by_app on deploys (app_slug, id desc);
+  `,
 ];
 
 function currentVersion(db: DatabaseSync): number {

@@ -15,6 +15,7 @@ async function describeApp(deps: AdminDeps, app: AppConfig) {
   return {
     ...app,
     url: appUrl(deps.config, app),
+    buildOn: deps.apps.buildTarget(app.slug),
     release: activeRelease(app.slug),
     state: status?.state ?? "never started",
     pid: status?.pid ?? null,

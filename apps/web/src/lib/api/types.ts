@@ -1,5 +1,12 @@
 export type AppState = "running" | "stopped" | "backoff" | "errored" | "never started";
 
+export type BuildTarget = "server" | "github";
+
+export interface BuildInfo {
+  target: BuildTarget;
+  workflow: { path: string; content: string; addUrl: string } | null;
+}
+
 export interface AppSummary {
   slug: string;
   repo: string;
@@ -7,6 +14,7 @@ export interface AppSummary {
   port: number;
   domain: string | null;
   url: string;
+  buildOn: BuildTarget;
   release: string | null;
   state: AppState;
   pid: number | null;
@@ -14,7 +22,7 @@ export interface AppSummary {
   restarts: number;
 }
 
-export type DeployStatus = "queued" | "building" | "live" | "failed";
+export type DeployStatus = "waiting" | "queued" | "building" | "live" | "failed";
 
 export interface Deploy {
   id: number;

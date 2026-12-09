@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setAsideConfig } from "./set-aside-config.ts";
 
-const EXTENSIONS = ["js", "mjs", "ts", "cjs", "mts", "cts"];
+export const VITE_CONFIG = { stem: "vite.config", extensions: ["js", "mjs", "ts", "cjs", "mts", "cts"] };
 
 export function renderViteConfig(original: string | null, basePath: string | null): string {
   return [
@@ -22,6 +22,6 @@ export function renderViteConfig(original: string | null, basePath: string | nul
 }
 
 export function wrapViteConfig(dir: string, basePath: string | null): void {
-  const original = setAsideConfig(dir, "vite.config", EXTENSIONS);
+  const original = setAsideConfig(dir, VITE_CONFIG.stem, VITE_CONFIG.extensions);
   writeFileSync(join(dir, "vite.config.mjs"), renderViteConfig(original, basePath));
 }

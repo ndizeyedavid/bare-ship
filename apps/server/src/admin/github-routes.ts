@@ -3,6 +3,7 @@ import type { DeployLauncher } from "../deploy/deploy-launcher.ts";
 import type { GitHubAppStore } from "../github/github-app-store.ts";
 import type { GitHubClient } from "../github/github-client.ts";
 import { headSha, listRepos } from "../github/repositories.ts";
+import { activeRelease } from "../releases/activate.ts";
 import type { SetupSessions } from "../github/setup-sessions.ts";
 import { type AdminDeps, type SlugParams, requireApp } from "./admin-deps.ts";
 import { HttpError } from "./http-error.ts";
@@ -39,6 +40,10 @@ export function registerGitHubRoutes(server: FastifyInstance, deps: AdminDeps, g
     const app = requireApp(deps, request.params.slug);
     const token = await github.sourceToken(app.repo);
     const sha = await headSha(github.client, app.repo, app.branch, token);
+    if (deps.apps.buildTarget(app.slug) === "github" && activeRelease(app.slug) !== sha) {
+      if (!deps.requestBuild) throw new HttpError(409, `${app.slug} builds on GitHub Actions: push a commit to deploy it`);
+      return { requested: await deps.requestBuild(app), on: "github" };
+    }
     return { queued: sha, deploy: github.launch(app, sha), private: token !== null };
   });
 }

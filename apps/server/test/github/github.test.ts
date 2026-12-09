@@ -15,6 +15,7 @@ import { tokenForRepo } from "../../src/github/installation-token.ts";
 import { headSha } from "../../src/github/repositories.ts";
 import { connectPage } from "../../src/github/setup-pages.ts";
 import { registerSetupRoutes } from "../../src/github/setup-routes.ts";
+import { dispatchWorkflow } from "../../src/github/workflow-dispatch.ts";
 import { SetupSessions } from "../../src/github/setup-sessions.ts";
 import { SecretSettings } from "../../src/settings/secret-settings.ts";
 import { fakeGitHub } from "./fake-github.ts";
@@ -66,12 +67,12 @@ test("a setup link works once, and only with the right token and state", () => {
   assert.equal(expiring.stateFor(old, 25 * 60 * 60 * 1000), null);
 });
 
-test("the connect page posts a read-only manifest to GitHub", () => {
+test("the connect page posts a manifest that reads code and may start builds", () => {
   const html = connectPage("http://box.example.com", 'st"ate');
   assert.match(html, /action="https:\/\/github\.com\/settings\/apps\/new\?state=st%22ate"/);
   const manifest = JSON.parse((/name="manifest" value="([^"]+)"/.exec(html)?.[1] ?? "").replaceAll("&quot;", '"'));
   assert.equal(manifest.hook_attributes.url, "http://box.example.com/_bare_ship/webhooks/github");
-  assert.deepEqual(manifest.default_permissions, { contents: "read", metadata: "read" });
+  assert.deepEqual(manifest.default_permissions, { contents: "read", metadata: "read", actions: "write" });
   assert.equal(manifest.public, false);
 });
 
@@ -116,4 +117,22 @@ test("a repo token is scoped to that repo, and an uninstalled repo gets none", a
   assert.equal(await ensureHookUrl(client, APP, "http://new-host/_bare_ship/webhooks/github"), "updated");
   assert.ok(github.calls.includes("PATCH /app/hook/config"));
   await github.close();
+});
+
+test("a build is started on the branch, and missing permission or workflow file is explained", async () => {
+  const installed = { "GET /repos/owner/app/installation": { body: { id: 7 } } };
+  const granted = { ...installed, "POST /app/installations/7/access_tokens": { status: 201, body: { token: "ghs_actions" } } };
+  const dispatch = "POST /repos/owner/app/actions/workflows/bare-ship.yml/dispatches";
+
+  const ready = await fakeGitHub({ ...granted, [dispatch]: { status: 204, body: null } });
+  await dispatchWorkflow(new GitHubClient(ready.url), APP, "owner/app", "main");
+  assert.equal(ready.calls.at(-1), dispatch);
+  assert.equal(ready.authorizations.at(-1), "Bearer ghs_actions");
+
+  const noFile = await fakeGitHub(granted);
+  await assert.rejects(dispatchWorkflow(new GitHubClient(noFile.url), APP, "owner/app", "main"), /has no \.github\/workflows\/bare-ship\.yml/);
+
+  const noPermission = await fakeGitHub({ ...installed, "POST /app/installations/7/access_tokens": { status: 422, body: {} } });
+  await assert.rejects(dispatchWorkflow(new GitHubClient(noPermission.url), APP, "owner/app", "main"), /set Actions to "Read and write"/);
+  await Promise.all([ready.close(), noFile.close(), noPermission.close()]);
 });

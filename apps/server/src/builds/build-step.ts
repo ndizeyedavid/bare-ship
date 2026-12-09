@@ -3,9 +3,12 @@ import { note } from "../supervisor/log-file.ts";
 import { type CommandOptions, runLogged } from "./run-command.ts";
 
 export class BuildError extends Error {
-  constructor(step: string, reason: string) {
+  readonly outOfMemory: boolean;
+
+  constructor(step: string, reason: string, outOfMemory = false) {
     super(`${step} failed: ${reason}`);
     this.name = "BuildError";
+    this.outOfMemory = outOfMemory;
   }
 }
 
@@ -37,7 +40,7 @@ export async function runStep(
   note(options.logPath, `${step}: start`);
   const result = await runLogged(command, args, options);
   const summary = `peak ${result.peakRssMb} MiB`;
-  if (result.killedFor === "memory") throw new BuildError(step, `over the ${options.maxRssMb} MiB limit (${summary})`);
+  if (result.killedFor === "memory") throw new BuildError(step, `over the ${options.maxRssMb} MiB limit (${summary})`, true);
   if (result.killedFor === "timeout") throw new BuildError(step, "timed out");
   if (result.code !== 0) throw new BuildError(step, `exit ${result.code ?? result.signal} (${summary})`);
   note(options.logPath, `${step}: done, ${summary}`);

@@ -9,7 +9,14 @@ async function issue(client: GitHubClient, jwt: string, installationId: number, 
   return token;
 }
 
-export async function tokenForRepo(client: GitHubClient, app: GitHubApp, repo: string): Promise<string | null> {
+type Permissions = Record<string, "read" | "write">;
+
+export async function tokenForRepo(
+  client: GitHubClient,
+  app: GitHubApp,
+  repo: string,
+  permissions: Permissions = { contents: "read" },
+): Promise<string | null> {
   const jwt = createAppJwt(app.id, app.pem);
   let installation: unknown;
   try {
@@ -21,7 +28,7 @@ export async function tokenForRepo(client: GitHubClient, app: GitHubApp, repo: s
   const id = field(installation, "id");
   if (typeof id !== "number") return null;
   const name = repo.slice(repo.indexOf("/") + 1);
-  return issue(client, jwt, id, { repositories: [name], permissions: { contents: "read" } });
+  return issue(client, jwt, id, { repositories: [name], permissions });
 }
 
 export async function tokenForInstallation(client: GitHubClient, app: GitHubApp, installationId: number): Promise<string> {

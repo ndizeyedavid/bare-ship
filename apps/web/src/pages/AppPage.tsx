@@ -1,4 +1,5 @@
 import { AppActions } from "../components/apps/AppActions.tsx";
+import { BuildPanel } from "../components/apps/BuildPanel.tsx";
 import { AppFacts } from "../components/apps/AppFacts.tsx";
 import { DeployList } from "../components/apps/DeployList.tsx";
 import { EnvPanel } from "../components/apps/EnvPanel.tsx";
@@ -13,7 +14,7 @@ import { usePolling } from "../hooks/usePolling.ts";
 import { listApps } from "../lib/api/apps.ts";
 
 const REFRESH_EVERY_MS = 4000;
-const TAB_LABELS: Record<AppTab, string> = { deploys: "Deploys", logs: "Logs", env: "Environment" };
+const TAB_LABELS: Record<AppTab, string> = { deploys: "Deploys", logs: "Logs", env: "Environment", build: "Build" };
 
 export function AppPage({ slug, tab }: { slug: string; tab: AppTab }) {
   const apps = useAsync(listApps, "apps");
@@ -49,6 +50,7 @@ export function AppPage({ slug, tab }: { slug: string; tab: AppTab }) {
       {tab === "deploys" ? <DeployList slug={slug} release={app.release} /> : null}
       {tab === "logs" ? <LogPanel slug={slug} /> : null}
       {tab === "env" ? <EnvPanel slug={slug} /> : null}
+      {tab === "build" ? <BuildPanel slug={slug} buildOn={app.buildOn} onChange={apps.reload} /> : null}
     </div>
   );
 }

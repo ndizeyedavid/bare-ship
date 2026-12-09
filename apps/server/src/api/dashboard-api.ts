@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { AdminDeps } from "../admin/admin-deps.ts";
 import { registerAppRoutes } from "../admin/app-routes.ts";
+import { registerBuildRoutes } from "../admin/build-routes.ts";
 import { registerEnvRoutes } from "../admin/env-routes.ts";
 import { type GitHubAdminDeps, registerGitHubRoutes } from "../admin/github-routes.ts";
 import { HttpError, statusFor } from "../admin/http-error.ts";
@@ -26,6 +27,7 @@ export function registerDashboardApi(server: FastifyInstance, auth: AuthDeps, de
       registerAppRoutes(scope, deps);
       registerEnvRoutes(scope, deps);
       registerLifecycleRoutes(scope, deps);
+      registerBuildRoutes(scope, deps);
       registerLogRoutes(scope, deps);
       registerGitHubRoutes(scope, deps, github);
     },

@@ -3,6 +3,7 @@ import fastify, { type FastifyInstance } from "fastify";
 import type { OneTimeTokens } from "../auth/one-time-tokens.ts";
 import type { AdminDeps } from "./admin-deps.ts";
 import { registerAppRoutes } from "./app-routes.ts";
+import { registerBuildRoutes } from "./build-routes.ts";
 import { registerEnvRoutes } from "./env-routes.ts";
 import { type GitHubAdminDeps, registerGitHubRoutes } from "./github-routes.ts";
 import { registerLifecycleRoutes } from "./lifecycle-routes.ts";
@@ -21,6 +22,7 @@ export function buildAdminServer(deps: AdminDeps, github?: GitHubAdminDeps, logi
   registerAppRoutes(server, deps);
   registerEnvRoutes(server, deps);
   registerLifecycleRoutes(server, deps);
+  registerBuildRoutes(server, deps);
   if (github) registerGitHubRoutes(server, deps, github);
   if (login) {
     server.post("/login-link", async () => ({

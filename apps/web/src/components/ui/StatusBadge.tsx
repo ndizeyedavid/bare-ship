@@ -5,11 +5,14 @@ const TONES: Record<string, Tone> = {
   live: "good",
   backoff: "warn",
   building: "warn",
+  waiting: "warn",
   queued: "warn",
   errored: "bad",
   failed: "bad",
 };
 
+const LABELS: Record<string, string> = { waiting: "building on GitHub" };
+
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge ${TONES[status] ?? "idle"}`}>{status}</span>;
+  return <span className={`badge ${TONES[status] ?? "idle"}`}>{LABELS[status] ?? status}</span>;
 }

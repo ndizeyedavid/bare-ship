@@ -10,6 +10,8 @@ export interface AppConfig {
   domain: string | null;
 }
 
+export type BuildTarget = "server" | "github";
+
 export class InvalidAppError extends Error {
   constructor(message = "invalid app: check slug, repo, branch, port and domain") {
     super(message);
@@ -67,6 +69,15 @@ export class AppStore {
       )
       .run(app.slug, app.repo, app.branch, app.port, app.domain, Date.now());
     return app;
+  }
+
+  buildTarget(slug: string): BuildTarget {
+    const row = this.db.prepare("select build_on from apps where slug = ?").get(slug);
+    return row?.build_on === "github" ? "github" : "server";
+  }
+
+  setBuildTarget(slug: string, target: BuildTarget): void {
+    this.db.prepare("update apps set build_on = ? where slug = ?").run(target, slug);
   }
 
   remove(slug: string): boolean {

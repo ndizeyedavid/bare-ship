@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-export type AppTab = "deploys" | "logs" | "env";
+export type AppTab = "deploys" | "logs" | "env" | "build";
 
 export type Route = { name: "apps" } | { name: "new" } | { name: "app"; slug: string; tab: AppTab };
 
-const TABS: readonly AppTab[] = ["deploys", "logs", "env"];
+const TABS: readonly AppTab[] = ["deploys", "logs", "env", "build"];
 
 function parse(hash: string): Route {
   const [first, slug, tab] = hash.replace(/^#\/?/, "").split("/");

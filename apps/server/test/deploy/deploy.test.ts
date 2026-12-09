@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,9 @@ import { after, before, test } from "node:test";
 import { AppStore } from "../../src/apps/app-store.ts";
 import type { Config } from "../../src/config.ts";
 import { IN_MEMORY, openDatabase } from "../../src/db/database.ts";
-import { type DeployDeps, deploy } from "../../src/deploy/deploy.ts";
+import { deployArtifact } from "../../src/deploy/deploy-artifact.ts";
+import { deploy } from "../../src/deploy/deploy.ts";
+import type { DeployDeps } from "../../src/deploy/go-live.ts";
 import { rollback } from "../../src/deploy/rollback.ts";
 import { trackedDeploy } from "../../src/deploy/tracked-deploy.ts";
 import { DeployStore } from "../../src/deploys/deploy-store.ts";
@@ -51,6 +54,7 @@ before(() => {
     domain: "platform.example.com",
     publicUrl: "http://platform.example.com",
     githubApi: "http://127.0.0.1:1",
+    oidcIssuer: "http://127.0.0.1:1",
     webDir: join(home, "web"),
     webhookSecret: "x".repeat(32),
     gitBase: fixture.gitBase,
@@ -108,4 +112,25 @@ test("deploying the release that is already active republishes its site", async 
   rmSync(site);
   await deploy(deps, APP, active);
   assert.match(readFileSync(site, "utf8"), new RegExp(`127.0.0.1:${APP.port}`));
+});
+
+test("a build sent from GitHub Actions is unpacked and goes live without building here", async () => {
+  const built = mkdtempSync(join(tmpdir(), "bare-ship-built-"));
+  const sha = "c".repeat(40);
+  const archive = join(built, "release.tgz");
+  writeFileSync(join(built, "package.json"), JSON.stringify({ scripts: { start: "node server.js" } }));
+  writeFileSync(join(built, "server.js"), server("from-actions"));
+  execFileSync("tar", ["-czf", archive, "-C", built, "package.json", "server.js"]);
+
+  await deployArtifact(deps, APP, sha, archive);
+  assert.equal(await answer(), "from-actions greeting=hi");
+  assert.equal(activeRelease(APP.slug), sha);
+  assert.equal(existsSync(archive), false);
+});
+
+test("a build that runs out of memory here moves the app to GitHub Actions", async () => {
+  const heavy = fixture.commit(server("heavy"));
+  const starved = { ...deps, config: { ...deps.config, buildMaxRssMb: 1 } };
+  await assert.rejects(deploy(starved, APP, heavy), /now builds on GitHub Actions/);
+  assert.equal(deps.apps.buildTarget(APP.slug), "github");
 });

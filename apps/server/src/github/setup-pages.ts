@@ -29,7 +29,7 @@ export function buildManifest(publicUrl: string): object {
     redirect_url: `${publicUrl}${CALLBACK_PATH}`,
     setup_url: `${publicUrl}${INSTALLED_PATH}`,
     public: false,
-    default_permissions: { contents: "read", metadata: "read" },
+    default_permissions: { contents: "read", metadata: "read", actions: "write" },
     default_events: ["push"],
   };
 }

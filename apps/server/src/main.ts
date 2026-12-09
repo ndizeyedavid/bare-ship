@@ -1,12 +1,14 @@
 import { buildAdminServer, listenOnSocket } from "./admin/admin-server.ts";
 import { buildServer } from "./api/server.ts";
-import { AppStore } from "./apps/app-store.ts";
+import { type AppConfig, AppStore } from "./apps/app-store.ts";
+import { OidcKeys } from "./artifacts/oidc-keys.ts";
+import { createRequestBuild } from "./artifacts/request-build.ts";
 import { OneTimeTokens } from "./auth/one-time-tokens.ts";
 import { SessionStore } from "./auth/session-store.ts";
 import { BuildQueue } from "./builds/build-queue.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
-import { createLauncher } from "./deploy/deploy-launcher.ts";
+import { createArtifactLauncher, createLauncher } from "./deploy/deploy-launcher.ts";
 import { DeployStore } from "./deploys/deploy-store.ts";
 import { EnvStore } from "./env/env-store.ts";
 import { loadMasterKey } from "./env/secret-box.ts";
@@ -24,6 +26,7 @@ import { SecretSettings } from "./settings/secret-settings.ts";
 import { NativeSupervisor } from "./supervisor/native-supervisor.ts";
 
 const LOGIN_LINK_LIFETIME_MS = 15 * 60 * 1000;
+const WAITING_LIMIT_MS = 45 * 60 * 1000;
 
 function log(message: string): void {
   console.log(`${new Date().toISOString()} ${message}`);
@@ -55,15 +58,33 @@ async function sourceToken(repo: string): Promise<string | null> {
 }
 
 const queue = new BuildQueue((label, error) => log(`deploy ${label} failed: ${describe(error)}`));
-const launch = createLauncher({ deploy: { config, apps, supervisor, env, sourceToken }, deploys, queue, log });
+const launcherDeps = { deploy: { config, apps, supervisor, env, sourceToken }, deploys, queue, log };
+const launch = createLauncher(launcherDeps);
+const ci = {
+  apps,
+  keys: new OidcKeys(config.oidcIssuer),
+  expected: { issuer: config.oidcIssuer, audience: config.domain },
+  launch: createArtifactLauncher(launcherDeps),
+  deploys,
+  env: (slug: string) => env.resolve(slug),
+  gitBase: config.gitBase,
+};
+const requestBuild = createRequestBuild({ store, client, deploys, log });
+
+function onPush(app: AppConfig, sha: string): void {
+  if (apps.buildTarget(app.slug) !== "github") return void launch(app, sha);
+  deploys.waitFor(app.slug, sha);
+  log(`push ${app.slug}@${sha.slice(0, 7)}: waiting for the build from GitHub Actions`);
+}
 const { publicUrl } = config;
-const adminDeps = { apps, env, deploys, supervisor, queue, config };
+const adminDeps = { apps, env, deploys, supervisor, queue, config, requestBuild };
 const githubDeps = { publicUrl, store, client, sessions, launch, sourceToken };
 const server = buildServer({
   secret: () => store.load()?.webhookSecret ?? config.webhookSecret,
   registry: apps,
   queue,
-  onPush: launch,
+  onPush,
+  ci,
   setup: { publicUrl, sessions, store, client },
   dashboard: { auth, admin: adminDeps, github: githubDeps, webDir: config.webDir },
 });
@@ -87,6 +108,12 @@ if (connected) {
     .then((result) => result === "updated" && log("GitHub App webhook URL updated to this host"))
     .catch((error: unknown) => log(`could not check the GitHub App webhook URL: ${describe(error)}`));
 }
+
+const lostBuilds = setInterval(() => {
+  const lost = deploys.expireWaiting(WAITING_LIMIT_MS, "no build arrived from GitHub Actions; check the repository's Actions tab");
+  if (lost > 0) log(`${lost} build(s) never arrived from GitHub Actions`);
+}, 60_000);
+lostBuilds.unref();
 
 async function shutdown(): Promise<void> {
   await Promise.all([server.close(), admin.close()]);

@@ -27,6 +27,10 @@ export function AppFacts({ app }: { app: AppSummary }) {
         <dd>{app.rssMb === null ? "not running" : `${app.rssMb} MiB`}</dd>
       </div>
       <div>
+        <dt>Builds on</dt>
+        <dd>{app.buildOn === "github" ? "GitHub Actions" : "this server"}</dd>
+      </div>
+      <div>
         <dt>Port</dt>
         <dd className="mono">{app.port}</dd>
       </div>

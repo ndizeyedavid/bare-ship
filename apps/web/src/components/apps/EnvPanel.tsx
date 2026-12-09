@@ -12,11 +12,13 @@ export function EnvPanel({ slug }: { slug: string }) {
   const env = useAsync(() => listEnvKeys(slug), slug);
   const action = useAction(env.reload);
   const [draft, setDraft] = useState("");
+  const [rebuild, setRebuild] = useState<string | null>(null);
+  const remember = (result: { rebuild?: string }) => setRebuild(result.rebuild ?? null);
   const vars = parseEnvBlock(draft);
   const count = Object.keys(vars).length;
 
   const save = async () => {
-    if (await action.run(() => setEnvVars(slug, vars))) setDraft("");
+    if (await action.run(() => setEnvVars(slug, vars).then(remember))) setDraft("");
   };
 
   return (
@@ -27,7 +29,7 @@ export function EnvPanel({ slug }: { slug: string }) {
           {env.data.keys.map((key) => (
             <li key={key} className="list-item">
               <span className="mono">{key}</span>
-              <ConfirmButton label="Remove" confirmLabel="Really remove?" disabled={action.busy} onConfirm={() => void action.run(() => unsetEnvVar(slug, key))} />
+              <ConfirmButton label="Remove" confirmLabel="Really remove?" disabled={action.busy} onConfirm={() => void action.run(() => unsetEnvVar(slug, key).then(remember))} />
             </li>
           ))}
         </ul>
@@ -40,6 +42,7 @@ export function EnvPanel({ slug }: { slug: string }) {
           {count > 1 ? `Save ${count} variables` : "Save variable"}
         </Button>
       </div>
+      {rebuild ? <Note>{rebuild.charAt(0).toUpperCase() + rebuild.slice(1)}.</Note> : null}
       <ErrorNote message={action.error ?? env.error} />
     </div>
   );

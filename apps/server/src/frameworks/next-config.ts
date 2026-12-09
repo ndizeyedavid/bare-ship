@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setAsideConfig } from "./set-aside-config.ts";
 
-const EXTENSIONS = ["js", "mjs", "ts"];
+export const NEXT_CONFIG = { stem: "next.config", extensions: ["js", "mjs", "ts"] };
 
 export function renderNextConfig(original: string | null, basePath: string): string {
   const load = original ? [`import * as loaded from ${JSON.stringify(`./${original}`)};`, "const original = loaded.default ?? loaded;"] : ["const original = {};"];
@@ -18,6 +18,6 @@ export function renderNextConfig(original: string | null, basePath: string): str
 }
 
 export function wrapNextConfig(dir: string, basePath: string): void {
-  const original = setAsideConfig(dir, "next.config", EXTENSIONS);
+  const original = setAsideConfig(dir, NEXT_CONFIG.stem, NEXT_CONFIG.extensions);
   writeFileSync(join(dir, "next.config.mjs"), renderNextConfig(original, basePath));
 }

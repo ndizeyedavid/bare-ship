@@ -6,7 +6,7 @@ import { StatusBadge } from "../ui/StatusBadge.tsx";
 import { BuildLog } from "./BuildLog.tsx";
 
 export function DeployItem({ deploy, current }: { deploy: Deploy; current: boolean }) {
-  const inProgress = deploy.status === "queued" || deploy.status === "building";
+  const inProgress = deploy.finishedAt === null;
   const [open, setOpen] = useState(false);
 
   return (
@@ -23,7 +23,7 @@ export function DeployItem({ deploy, current }: { deploy: Deploy; current: boole
           </Button>
         </span>
         <span className="meta">
-          {timeAgo(deploy.queuedAt)} · took {duration(deploy.queuedAt, deploy.finishedAt)}
+          {timeAgo(deploy.queuedAt)} · {inProgress ? "in progress" : `took ${duration(deploy.queuedAt, deploy.finishedAt)}`}
           {deploy.error ? ` · ${deploy.error}` : ""}
         </span>
       </div>

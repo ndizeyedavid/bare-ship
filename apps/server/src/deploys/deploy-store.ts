@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
-export type DeployStatus = "queued" | "building" | "live" | "failed";
+export type DeployStatus = "waiting" | "queued" | "building" | "live" | "failed";
 
 export interface DeployRecord {
   id: number;
@@ -28,6 +28,30 @@ export class DeployStore {
       .prepare("insert into deploys (app_slug, sha, status, queued_at) values (?, ?, 'queued', ?)")
       .run(appSlug, sha, Date.now());
     return Number(result.lastInsertRowid);
+  }
+
+  waitFor(appSlug: string, sha: string): number {
+    const known = this.findWaiting(appSlug, sha);
+    if (known !== null) return known;
+    this.db
+      .prepare("update deploys set status = 'failed', error = ?, finished_at = ? where app_slug = ? and status = 'waiting'")
+      .run("replaced by a newer build", Date.now(), appSlug);
+    const result = this.db
+      .prepare("insert into deploys (app_slug, sha, status, queued_at) values (?, ?, 'waiting', ?)")
+      .run(appSlug, sha, Date.now());
+    return Number(result.lastInsertRowid);
+  }
+
+  findWaiting(appSlug: string, sha: string): number | null {
+    const row = this.db.prepare("select id from deploys where app_slug = ? and sha = ? and status = 'waiting'").get(appSlug, sha);
+    return row ? Number(row.id) : null;
+  }
+
+  expireWaiting(maxAgeMs: number, reason: string, now: number = Date.now()): number {
+    const result = this.db
+      .prepare("update deploys set status = 'failed', error = ?, finished_at = ? where status = 'waiting' and queued_at < ?")
+      .run(reason, now, now - maxAgeMs);
+    return Number(result.changes);
   }
 
   building(id: number): void {

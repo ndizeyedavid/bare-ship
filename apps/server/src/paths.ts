@@ -53,6 +53,10 @@ export function currentLink(slug: string): string {
   return join(appDir(slug), "current");
 }
 
+export function artifactsDir(slug: string): string {
+  return join(appDir(slug), "artifacts");
+}
+
 export function buildLogPath(slug: string, sha: string): string {
   return join(appDir(slug), "logs", `build-${sha}.log`);
 }

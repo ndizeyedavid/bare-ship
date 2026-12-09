@@ -30,6 +30,14 @@ function readKeys(body: unknown): string[] {
   return keys as string[];
 }
 
+async function rebuildOnGitHub(deps: AdminDeps, app: AppConfig): Promise<{ rebuild?: string }> {
+  if (deps.apps.buildTarget(app.slug) !== "github" || !deps.requestBuild) return {};
+  return deps
+    .requestBuild(app)
+    .then(() => ({ rebuild: "a new build was started on GitHub Actions" }))
+    .catch((error: Error) => ({ rebuild: `no new build was started: ${error.message}` }));
+}
+
 async function applyToRunningApp(deps: AdminDeps, app: AppConfig): Promise<boolean> {
   if (activeRelease(app.slug) === null) return false;
   await deps.queue.run(() => startApp(deps.supervisor, app));
@@ -45,13 +53,14 @@ export function registerEnvRoutes(server: FastifyInstance, deps: AdminDeps): voi
   server.put<SlugParams>("/apps/:slug/env", async (request) => {
     const app = requireApp(deps, request.params.slug);
     for (const [key, value] of readVars(request.body)) deps.env.set(app.slug, key, value);
-    return { keys: deps.env.keys(app.slug), restarted: await applyToRunningApp(deps, app) };
+    const restarted = await applyToRunningApp(deps, app);
+    return { keys: deps.env.keys(app.slug), restarted, ...(await rebuildOnGitHub(deps, app)) };
   });
 
   server.delete<SlugParams>("/apps/:slug/env", async (request) => {
     const app = requireApp(deps, request.params.slug);
     const removed = readKeys(request.body).filter((key) => deps.env.unset(app.slug, key));
     const restarted = removed.length > 0 && (await applyToRunningApp(deps, app));
-    return { keys: deps.env.keys(app.slug), removed, restarted };
+    return { keys: deps.env.keys(app.slug), removed, restarted, ...(removed.length > 0 ? await rebuildOnGitHub(deps, app) : {}) };
   });
 }
