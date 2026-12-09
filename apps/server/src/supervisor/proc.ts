@@ -6,9 +6,9 @@ interface ProcStat {
   startTicks: string;
 }
 
-function readStat(pid: number): ProcStat | null {
+function readStat(pid: number, path = `/proc/${pid}/stat`): ProcStat | null {
   try {
-    const raw = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const raw = readFileSync(path, "utf8");
     const fields = raw.slice(raw.lastIndexOf(")") + 2).split(" ");
     const state = fields[0];
     const pgrp = fields[2];
@@ -20,13 +20,25 @@ function readStat(pid: number): ProcStat | null {
   }
 }
 
-function isLive(stat: ProcStat | null): stat is ProcStat {
-  return stat !== null && stat.state !== "Z";
+// a zombie leader can still have threads holding its sockets open
+function hasLiveThread(pid: number): boolean {
+  try {
+    return readdirSync(`/proc/${pid}/task`).some((tid) => {
+      const state = readStat(pid, `/proc/${pid}/task/${tid}/stat`)?.state;
+      return state !== undefined && state !== "Z" && state !== "X";
+    });
+  } catch {
+    return false;
+  }
+}
+
+function isLive(stat: ProcStat | null, pid: number): stat is ProcStat {
+  return stat !== null && (stat.state !== "Z" || hasLiveThread(pid));
 }
 
 export function readStartTicks(pid: number): string | null {
   const stat = readStat(pid);
-  return isLive(stat) ? stat.startTicks : null;
+  return isLive(stat, pid) ? stat.startTicks : null;
 }
 
 export function isSameProcess(pid: number, startTicks: string | null): boolean {
@@ -34,7 +46,7 @@ export function isSameProcess(pid: number, startTicks: string | null): boolean {
 }
 
 export function isPidTaken(pid: number): boolean {
-  return isLive(readStat(pid));
+  return isLive(readStat(pid), pid);
 }
 
 export function groupPids(pgid: number): number[] {
@@ -43,7 +55,7 @@ export function groupPids(pgid: number): number[] {
     const pid = Number(entry);
     if (!Number.isInteger(pid)) continue;
     const stat = readStat(pid);
-    if (isLive(stat) && stat.pgrp === pgid) pids.push(pid);
+    if (isLive(stat, pid) && stat.pgrp === pgid) pids.push(pid);
   }
   return pids;
 }
