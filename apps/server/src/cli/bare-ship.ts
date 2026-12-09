@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { type SocketResponse, socketRequest } from "./socket-request.ts";
+
+const USAGE = `usage: bare-ship <command>
+  apps                                          list apps and their state
+  add <slug> <owner/repo> <branch> <port> <domain>
+  deploys <slug>                                recent deploys
+  restart <slug>
+  rollback <slug>                               switch to the previous live release
+  env <slug>                                    list env var names
+  env-set <slug> [KEY=VALUE ...]                with no pairs, reads KEY=VALUE lines from stdin
+  env-unset <slug> <KEY ...>`;
+
+function parsePairs(pairs: string[]): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const pair of pairs) {
+    const split = pair.indexOf("=");
+    if (split < 1) throw new Error(`not KEY=VALUE: ${pair}`);
+    vars[pair.slice(0, split)] = pair.slice(split + 1);
+  }
+  return vars;
+}
+
+function stdinPairs(): string[] {
+  return readFileSync(0, "utf8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+function send(command: string | undefined, slug: string | undefined, rest: string[]): Promise<SocketResponse> | null {
+  if (command === "apps") return socketRequest("GET", "/apps");
+  if (!slug) return null;
+  const app = `/apps/${encodeURIComponent(slug)}`;
+  const [repo, branch, port, domain] = rest;
+
+  if (command === "add" && repo && branch && port && domain) {
+    return socketRequest("POST", "/apps", { slug, repo, branch, port: Number(port), domain });
+  }
+  if (command === "deploys") return socketRequest("GET", `${app}/deploys`);
+  if (command === "restart") return socketRequest("POST", `${app}/restart`);
+  if (command === "rollback") return socketRequest("POST", `${app}/rollback`);
+  if (command === "env") return socketRequest("GET", `${app}/env`);
+  if (command === "env-set") {
+    return socketRequest("PUT", `${app}/env`, { vars: parsePairs(rest.length > 0 ? rest : stdinPairs()) });
+  }
+  if (command === "env-unset" && rest.length > 0) return socketRequest("DELETE", `${app}/env`, { keys: rest });
+  return null;
+}
+
+const [command, slug, ...rest] = process.argv.slice(2);
+try {
+  const pending = send(command, slug, rest);
+  if (pending === null) {
+    console.error(USAGE);
+    process.exitCode = 2;
+  } else {
+    const response = await pending;
+    console.log(JSON.stringify(response.body, null, 2));
+    if (response.status >= 400) process.exitCode = 1;
+  }
+} catch (error) {
+  const code = (error as NodeJS.ErrnoException).code;
+  const down = code === "ENOENT" || code === "ECONNREFUSED";
+  console.error(down ? "the control plane is not running" : error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}

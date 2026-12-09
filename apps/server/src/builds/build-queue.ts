@@ -11,14 +11,22 @@ export class BuildQueue {
     return this.waiting;
   }
 
-  enqueue(label: string, job: () => Promise<void>): void {
+  run<T>(job: () => Promise<T>): Promise<T> {
     this.waiting += 1;
-    this.tail = this.tail
-      .then(job)
-      .catch((error: unknown) => this.onError(label, error))
+    const result = this.tail.then(job);
+    this.tail = result
+      .then(
+        () => undefined,
+        () => undefined,
+      )
       .finally(() => {
         this.waiting -= 1;
       });
+    return result;
+  }
+
+  enqueue(label: string, job: () => Promise<void>): void {
+    this.run(job).catch((error: unknown) => this.onError(label, error));
   }
 
   idle(): Promise<void> {

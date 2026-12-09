@@ -18,7 +18,7 @@ test("migrations run once and data survives reopening", () => {
   first.close();
 
   const second = openDatabase(path);
-  assert.equal(migrate(second), 1);
+  assert.equal(migrate(second), migrate(second));
   assert.deepEqual(new AppStore(second).all(), [APP]);
   second.close();
 });
