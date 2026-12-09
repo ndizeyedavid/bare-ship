@@ -4,7 +4,7 @@ A lightweight, self-hosted deploy platform with a web UI. Connect a GitHub repo,
 
 `bare-ship` is a codename and may change.
 
-> Status: pre-alpha. The repo currently holds the scaffold and the memory baseline. Nothing deploys yet.
+> Status: pre-alpha. A spike deploys a hello-world Node app from a signed push webhook to a live URL on the 256 MiB target. There is no UI, no database and no GitHub login yet.
 
 ## The problem
 
@@ -68,7 +68,7 @@ Out: other languages, multi-user accounts, SSL automation, Docker.
 ## Repo layout
 
 ```
-apps/server/        control plane (API, webhooks, builds, releases, supervisor, nginx)
+apps/server/        control plane on Fastify (API, webhooks, builds, releases, supervisor, nginx)
 apps/web/           dashboard, Vite + React, compiled to static files
 scripts/baseline.sh memory baseline for a target box
 docs/devlog/        dated engineering notes
