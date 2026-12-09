@@ -25,7 +25,7 @@ function harness() {
   const registry = new AppStore(openDatabase(IN_MEMORY));
   registry.save(APP);
   const server = buildServer({
-    secret: SECRET,
+    secret: () => SECRET,
     registry,
     queue: new BuildQueue(() => undefined),
     onPush: (app, sha) => pushes.push(`${app.slug}@${sha}`),

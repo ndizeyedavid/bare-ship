@@ -48,6 +48,8 @@ before(() => {
   const config: Config = {
     port: 4600,
     domain: "platform.example.com",
+    publicUrl: "http://platform.example.com",
+    githubApi: "http://127.0.0.1:1",
     webhookSecret: "x".repeat(32),
     gitBase: fixture.gitBase,
     nginxBin: "/bin/true",
@@ -56,7 +58,7 @@ before(() => {
     buildTimeoutMs: 120_000,
     startTimeoutMs: 3_000,
   };
-  deps = { config, supervisor, env };
+  deps = { config, supervisor, env, sourceToken: async () => null };
 });
 
 after(async () => {
