@@ -4,7 +4,7 @@ import { parsePush } from "./push-event.ts";
 import { isValidSignature } from "./signature.ts";
 
 export interface WebhookDeps {
-  secret: string;
+  secret(): string | null;
   registry: AppStore;
   onPush(app: AppConfig, sha: string): void;
 }
@@ -32,7 +32,9 @@ export function registerWebhookRoute(server: FastifyInstance, deps: WebhookDeps)
 
     scope.post("/_bare_ship/webhooks/github", { bodyLimit: BODY_LIMIT_BYTES }, async (request, reply) => {
       const body = request.body;
-      if (!Buffer.isBuffer(body) || !isValidSignature(deps.secret, body, header(request, "x-hub-signature-256"))) {
+      const secret = deps.secret();
+      if (secret === null) return reply.code(503).send({ error: "no webhook secret configured" });
+      if (!Buffer.isBuffer(body) || !isValidSignature(secret, body, header(request, "x-hub-signature-256"))) {
         return reply.code(401).send({ error: "bad signature" });
       }
 

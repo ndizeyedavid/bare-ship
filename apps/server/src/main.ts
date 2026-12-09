@@ -4,14 +4,21 @@ import { AppStore } from "./apps/app-store.ts";
 import { BuildQueue } from "./builds/build-queue.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
-import { trackedDeploy } from "./deploy/tracked-deploy.ts";
+import { createLauncher } from "./deploy/deploy-launcher.ts";
 import { DeployStore } from "./deploys/deploy-store.ts";
 import { EnvStore } from "./env/env-store.ts";
 import { loadMasterKey } from "./env/secret-box.ts";
+import { GitHubAppStore } from "./github/github-app-store.ts";
+import { GitHubClient } from "./github/github-client.ts";
+import { ensureHookUrl } from "./github/hook-url.ts";
+import { tokenForRepo } from "./github/installation-token.ts";
+import { webhookUrl } from "./github/setup-pages.ts";
+import { SetupSessions } from "./github/setup-sessions.ts";
 import { applySite } from "./nginx/apply-site.ts";
 import { ensureInclude } from "./nginx/ensure-include.ts";
 import { controlSocketPath } from "./paths.ts";
 import { activeRelease } from "./releases/activate.ts";
+import { SecretSettings } from "./settings/secret-settings.ts";
 import { NativeSupervisor } from "./supervisor/native-supervisor.ts";
 
 function log(message: string): void {
@@ -24,31 +31,38 @@ function describe(error: unknown): string {
 
 const config = loadConfig();
 const db = openDatabase();
+const masterKey = loadMasterKey();
 const apps = new AppStore(db);
 const deploys = new DeployStore(db);
-const env = new EnvStore(db, loadMasterKey());
+const env = new EnvStore(db, masterKey);
+const store = new GitHubAppStore(new SecretSettings(db, masterKey));
+const client = new GitHubClient(config.githubApi);
+const sessions = new SetupSessions();
 const abandoned = deploys.failUnfinished("control plane restarted before this deploy finished");
 if (abandoned > 0) log(`${abandoned} unfinished deploy(s) marked failed`);
 
 const supervisor = new NativeSupervisor({ resolveEnv: (slug) => env.resolve(slug) });
 supervisor.recover();
 
+async function sourceToken(repo: string): Promise<string | null> {
+  const app = store.load();
+  return app ? tokenForRepo(client, app, repo) : null;
+}
+
 const queue = new BuildQueue((label, error) => log(`deploy ${label} failed: ${describe(error)}`));
+const launch = createLauncher({ deploy: { config, supervisor, env, sourceToken }, deploys, queue, log });
+const { publicUrl } = config;
 const server = buildServer({
-  secret: config.webhookSecret,
+  secret: () => store.load()?.webhookSecret ?? config.webhookSecret,
   registry: apps,
   queue,
-  onPush: (app, sha) => {
-    const label = `${app.slug}@${sha.slice(0, 7)}`;
-    const id = deploys.queue(app.slug, sha);
-    log(`deploy ${label} queued`);
-    queue.enqueue(label, async () => {
-      await trackedDeploy({ config, supervisor, env }, deploys, id, app, sha);
-      log(`deploy ${label} live`);
-    });
-  },
+  onPush: launch,
+  setup: { publicUrl, sessions, store, client },
 });
-const admin = buildAdminServer({ apps, env, deploys, supervisor, queue });
+const admin = buildAdminServer(
+  { apps, env, deploys, supervisor, queue },
+  { publicUrl, store, client, sessions, launch, sourceToken },
+);
 
 await ensureInclude(config.nginxInclude, config.nginxBin)
   .then((result) => result === "reloaded" && log(`nginx include written to ${config.nginxInclude}`))
@@ -63,6 +77,13 @@ await applySite({ domain: config.domain, controlPort: config.port, appPort }, co
 await server.listen({ port: config.port, host: "127.0.0.1" });
 await listenOnSocket(admin, controlSocketPath());
 log(`control plane on 127.0.0.1:${config.port}, ${apps.all().length} app(s) registered`);
+
+const connected = store.load();
+if (connected) {
+  ensureHookUrl(client, connected, webhookUrl(publicUrl))
+    .then((result) => result === "updated" && log("GitHub App webhook URL updated to this host"))
+    .catch((error: unknown) => log(`could not check the GitHub App webhook URL: ${describe(error)}`));
+}
 
 async function shutdown(): Promise<void> {
   await Promise.all([server.close(), admin.close()]);
