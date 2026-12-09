@@ -4,7 +4,7 @@ A lightweight, self-hosted deploy platform with a web UI. Connect a GitHub repo,
 
 `bare-ship` is a codename and may change.
 
-> Status: pre-alpha. A spike deploys a hello-world Node app from a signed push webhook to a live URL on the 256 MiB target. There is no UI, no database and no GitHub login yet.
+> Status: pre-alpha. A spike deploys a hello-world Node app from a signed push webhook to a live URL on the 256 MiB target. Two real Express repos have been deployed from GitHub. There is no dashboard and no GitHub login yet.
 
 ## The problem
 
@@ -63,6 +63,8 @@ Out: other languages, multi-user accounts, SSL automation, Docker.
     current -> releases/<sha>
     logs/
     run.json               supervisor state for the app
+  master.key                 key for encrypted env vars
+  control.sock               local admin socket
 ```
 
 ## Repo layout
@@ -75,6 +77,18 @@ docs/devlog/        dated engineering notes
 ```
 
 npm workspaces, no extra monorepo tooling.
+
+## Running it today
+
+There is no installer or dashboard yet. On the target box:
+
+```sh
+npm ci --omit=dev && npm run build -w @bare-ship/server
+scripts/control-plane.sh start            # settings come from ~/.bare_ship/control-plane.env
+node apps/server/dist/cli/bare-ship.js apps
+```
+
+`control-plane.sh` keeps the control plane alive and restarts it if it dies. The `bare-ship.js` command talks to it over a private unix socket: `add`, `deploys`, `restart`, `rollback`, `env`, `env-set`, `env-unset`.
 
 ## Measuring a target box
 
